@@ -221,6 +221,7 @@ func requestSecrets(references map[string]string, env *sanitizedEnv, sig []byte)
 		skipVerifyTLS, _ = strconv.ParseBool(os.Getenv("PIGGY_SKIP_VERIFY_TLS"))
 	}
 
+	// #nosec G402 -- Support self-signed proxies by default. Set PIGGY_SKIP_VERIFY_TLS=false to verify the proxy.
 	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: skipVerifyTLS}
 	if ca := os.Getenv("PIGGY_CA_CERT"); !skipVerifyTLS && ca != "" {
 		tlsConfig.RootCAs = x509.NewCertPool()
