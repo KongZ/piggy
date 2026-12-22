@@ -98,6 +98,16 @@ env:
 
 ## Proxy mode
 
+### Upgrading proxy deployments
+
+Pod annotations `piggysec.com/piggy-enforce-service-account` (default `true`) and `piggysec.com/image-skip-verify-registry` (default `false`) override webhook environment settings. Restrict these overrides in untrusted namespaces.
+
+Before upgrading, add `PIGGY_ALLOWED_SA` to each Secrets Manager object or SSM parameter path. Use pod-bound service account tokens with the Kubernetes API audience. TokenReview must return the matching pod name and UID. Legacy unbound tokens are rejected.
+
+Proxy mode requires HTTPS. By default the client skips certificate verification, so an active interceptor could impersonate the proxy and receive the service account token. To verify the proxy, set the pod annotation `piggysec.com/piggy-skip-verify-tls: "false"` (default `"true"`) or set `PIGGY_SKIP_VERIFY_TLS=false` in the workload and use system roots or provide a PEM CA bundle in `PIGGY_CA_CERT`.
+
+For private registries, install the CA in the webhook trust store or set `SSL_CERT_FILE` to a mounted CA bundle.
+
 This is the default mode. Piggy Webhooks requires permission to read secrets from AWS Secrets Manager.
 The application containers send requests to Piggy Webhooks, and Piggy Webhooks injects the secrets into container environments
 where the variable value is prefixed with `piggy:`.
@@ -167,8 +177,7 @@ func main() {
 
 Setting the [piggy-enforce-integrity](https://github.com/KongZ/piggy/blob/main/docs/annotations.md#piggy-enforce-integrity) annotation to `true` (default is `true`) restricts piggy-env to resolve variables only for the process defined in the container arguments.
 
-You may improve security by restricting access to only the Pod's service account.
-You can limit access by adding a variable named `PIGGY_ALLOWED_SA` to the AWS secret, where the value is the `namespace:service_account` name.
+Proxy mode requires a variable named `PIGGY_ALLOWED_SA` in the AWS secret by default, where the value is the `namespace:service_account` name.
 
 Piggy Webhooks will not inject secrets into containers if the Pod's service account name does not match the value of `PIGGY_ALLOWED_SA`.
 

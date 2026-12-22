@@ -5,12 +5,14 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -46,6 +48,7 @@ var sanitizeEnvmap = map[string]bool{
 	"PIGGY_STANDALONE":                 true,
 	"PIGGY_ADDRESS":                    true,
 	"PIGGY_ALLOWED_SA":                 true,
+	"PIGGY_CA_CERT":                    true,
 	"PIGGY_SKIP_VERIFY_TLS":            true,
 	"PIGGY_IGNORE_NO_ENV":              true,
 	"PIGGY_DEFAULT_SECRET_NAME_PREFIX": true, // use before secret
@@ -209,12 +212,23 @@ type GetSecretPayload struct {
 
 func requestSecrets(references map[string]string, env *sanitizedEnv, sig []byte) error {
 	address := os.Getenv("PIGGY_ADDRESS")
+	endpoint, err := url.Parse(address)
+	if err != nil || endpoint.Scheme != "https" || endpoint.Hostname() == "" || endpoint.User != nil {
+		return fmt.Errorf("PIGGY_ADDRESS must be an HTTPS URL without credentials")
+	}
 	skipVerifyTLS := true
 	if os.Getenv("PIGGY_SKIP_VERIFY_TLS") != "" {
 		skipVerifyTLS, _ = strconv.ParseBool(os.Getenv("PIGGY_SKIP_VERIFY_TLS"))
 	}
 
-	log.Debug().Msgf("Address: %s", address)
+	// #nosec G402 -- Support self-signed proxies by default. Set PIGGY_SKIP_VERIFY_TLS=false to verify the proxy.
+	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: skipVerifyTLS}
+	if ca := os.Getenv("PIGGY_CA_CERT"); !skipVerifyTLS && ca != "" {
+		tlsConfig.RootCAs = x509.NewCertPool()
+		if !tlsConfig.RootCAs.AppendCertsFromPEM([]byte(ca)) {
+			return fmt.Errorf("invalid PIGGY_CA_CERT")
+		}
+	}
 
 	var serviceToken string
 	b, err := os.ReadFile("/var/run/secrets/kubernetes.io/serviceaccount/token")
@@ -234,16 +248,15 @@ func requestSecrets(references map[string]string, env *sanitizedEnv, sig []byte)
 		return fmt.Errorf("invalid payload %v", err)
 	}
 	req, err := http.NewRequest(http.MethodPost, fmt.Sprintf("%s/secret", address), bytes.NewBuffer(b))
-	req.Header.Add("X-Token", serviceToken)
 	if err != nil {
 		return fmt.Errorf("error while creating request %v", err)
 	}
+	req.Header.Set("X-Token", serviceToken)
 	req.Header.Set("Content-Type", "application/json")
 	tr := &http.Transport{
-		// #nosec G402 possible self-sign
-		TLSClientConfig: &tls.Config{InsecureSkipVerify: skipVerifyTLS},
+		TLSClientConfig: tlsConfig,
 	}
-	client := &http.Client{Transport: tr}
+	client := &http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	dnsResolver := os.Getenv("PIGGY_DNS_RESOLVER")
 	if _, ok := golangNetwork[dnsResolver]; ok {
 		log.Info().Msgf("Using DNS Resolver %s", dnsResolver)
@@ -490,10 +503,10 @@ func main() {
 	if err != nil {
 		log.Fatal().Msgf("Command not found %s", entrypointCmd[0])
 	}
-	log.Debug().Msgf("spawning process: %s", entrypointCmd)
+	log.Debug().Msgf("spawning process: %s", entrypointCmd[0])
 	// #nosec G204 we intend to pass env to sub-process
 	err = syscall.Exec(cmd, entrypointCmd, sanitized.Env)
 	if err != nil {
-		log.Fatal().Msgf("failed to exec process %s [%s]", entrypointCmd, err.Error())
+		log.Fatal().Msgf("failed to exec process %s [%s]", entrypointCmd[0], err.Error())
 	}
 }

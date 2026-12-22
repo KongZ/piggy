@@ -50,6 +50,7 @@ var sanitizeEnvmap = map[string]bool{
 	"PIGGY_STANDALONE":                 true,
 	"PIGGY_ADDRESS":                    true,
 	"PIGGY_ALLOWED_SA":                 true,
+	"PIGGY_CA_CERT":                    true,
 	"PIGGY_SKIP_VERIFY_TLS":            true,
 	"PIGGY_IGNORE_NO_ENV":              true,
 	"PIGGY_DEFAULT_SECRET_NAME_PREFIX": true, // use before secret
@@ -225,6 +226,12 @@ func (s *Service) GetSecret(payload *GetSecretPayload) (*SanitizedEnv, Info, err
 	if podSa != tokenSa {
 		return nil, info, fmt.Errorf("invalid service account found %s, expected %s", podSa, tokenSa)
 	}
+	extra := review.Status.User.Extra
+	names := extra["authentication.kubernetes.io/pod-name"]
+	uids := extra["authentication.kubernetes.io/pod-uid"]
+	if fqSa != "system:serviceaccount:"+podSa || len(names) != 1 || names[0] != pod.Name || len(uids) != 1 || pod.UID == "" || uids[0] != string(pod.UID) {
+		return nil, info, ErrorAuthorized
+	}
 	annotations := pod.Annotations
 	defaultPrefix := GetStringValue(annotations, ConfigPiggyDefaultSecretNamePrefix, "")
 	defaultSuffix := GetStringValue(annotations, ConfigPiggyDefaultSecretNameSuffix, "")
@@ -235,7 +242,7 @@ func (s *Service) GetSecret(payload *GetSecretPayload) (*SanitizedEnv, Info, err
 		AWSRegion:                    GetStringValue(annotations, ConfigAWSRegion, ""),
 		PodServiceAccountName:        tokenSa,
 		PiggyEnforceIntegrity:        GetBoolValue(annotations, ConfigPiggyEnforceIntegrity, true),
-		PiggyEnforceServiceAccount:   GetBoolValue(EmptyMap, ConfigPiggyEnforceServiceAccount, false),
+		PiggyEnforceServiceAccount:   GetBoolValue(annotations, ConfigPiggyEnforceServiceAccount, true),
 		PiggyDefaultSecretNamePrefix: defaultPrefix,
 		PiggyDefaultSecretNameSuffix: defaultSuffix,
 	}
@@ -246,7 +253,7 @@ func (s *Service) GetSecret(payload *GetSecretPayload) (*SanitizedEnv, Info, err
 		log.Error().Msgf("Error while unmarshal signature %v", err)
 	}
 	if config.PiggyEnforceIntegrity {
-		if signature[payload.UID] != payload.Signature {
+		if payload.UID == "" || payload.Signature == "" || signature[payload.UID] != payload.Signature {
 			return nil, info, fmt.Errorf("%s invalid signature", payload.Name)
 		}
 	} else if signature[payload.UID] == "" {

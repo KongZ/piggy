@@ -31,6 +31,7 @@ func mockTokenReview(client *fake.Clientset, username string, authenticated bool
 				Authenticated: authenticated,
 				User: authv1.UserInfo{
 					Username: username,
+					Extra:    map[string]authv1.ExtraValue{"authentication.kubernetes.io/pod-name": {"test-pod"}, "authentication.kubernetes.io/pod-uid": {"pod-uid"}},
 				},
 			},
 		}, nil
@@ -41,6 +42,7 @@ func newPod(ns, name, sa string, annotations map[string]string) *corev1.Pod {
 	return &corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:        name,
+			UID:         "pod-uid",
 			Namespace:   ns,
 			Annotations: annotations,
 		},
@@ -324,4 +326,13 @@ func TestInjectParameters_Success(t *testing.T) {
 	err := svc.injectParameters(config, env)
 	assert.NoError(t, err)
 	assert.Equal(t, "localhost", (*env)["DB_HOST"])
+}
+
+func TestRejectTokenFromPreviousPod(t *testing.T) {
+	pod := newPod("default", "test-pod", "test-sa", nil)
+	pod.UID = "replacement-uid"
+	_, client, svc := setupTest(pod)
+	mockTokenReview(client, "system:serviceaccount:default:test-sa", true)
+	_, _, err := svc.GetSecret(&GetSecretPayload{Name: pod.Name, Token: "test-token"})
+	assert.ErrorIs(t, err, ErrorAuthorized)
 }

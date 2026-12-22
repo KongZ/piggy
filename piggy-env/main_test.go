@@ -45,3 +45,12 @@ func TestAwsErr(t *testing.T) {
 	assert.False(t, awsErr(nil))
 	// We can't easily mock smithy.APIError without more imports, but nil case is fine
 }
+
+func TestProxyRejectsUnsafeConfiguration(t *testing.T) {
+	t.Setenv("PIGGY_ADDRESS", "http://proxy")
+	assert.ErrorContains(t, requestSecrets(nil, nil, nil), "HTTPS")
+	t.Setenv("PIGGY_ADDRESS", "https://proxy")
+	t.Setenv("PIGGY_SKIP_VERIFY_TLS", "false")
+	t.Setenv("PIGGY_CA_CERT", "invalid")
+	assert.ErrorContains(t, requestSecrets(nil, nil, nil), "PIGGY_CA_CERT")
+}

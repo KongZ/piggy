@@ -16,16 +16,16 @@ You can add annotations to Kubernetes Pod objects to customize Piggy's behavior.
 | [piggysec.com/piggy-env-resource-cpu-limit](#piggy-env-resource-cpu-limit)                 | string  |             | Pods     |       |
 | [piggysec.com/piggy-env-resource-memory-limit](#piggy-env-resource-memory-limit)           | string  |             | Pods     |       |
 | [piggysec.com/piggy-psp-allow-privilege-escalation](#piggy-psp-allow-privilege-escalation) | boolean | false       | Pods     |       |
-| [piggysec.com/piggy-address](#piggy-address)                                               | string  |             | Pods     |       |
 | [piggysec.com/piggy-skip-verify-tls](#piggy-skip-verify-tls)                               | boolean | true        | Pods     |       |
+| [piggysec.com/piggy-address](#piggy-address)                                               | string  |             | Pods     |       |
 | [piggysec.com/piggy-ignore-no-env](#piggy-ignore-no-env)                                   | boolean | false       | Pods     |       |
 | [piggysec.com/piggy-enforce-integrity](#piggy-enforce-integrity)                           | boolean | true        | Pods     |       |
+| [piggysec.com/piggy-enforce-service-account](#piggy-enforce-service-account)               | boolean | true        | Pods     |       |
 | [piggysec.com/debug](#debug)                                                               | boolean | false       | Pods     |       |
 | [piggysec.com/standalone](#standalone)                                                     | boolean | false       | Pods     |       |
 | [piggysec.com/image-pull-secret](#image-pull-secret)                                       | string  |             | Pods     |       |
 | [piggysec.com/image-pull-secret-namespace](#image-pull-secret-namespace)                   | string  |             | Pods     |       |
-| [piggysec.com/image-skip-verify-registry](#image-skip-verify-registry)                     | string  |             | Pods     |       |
-| [piggysec.com/piggy-enforce-service-account](#piggy-enforce-service-account)               | bool    | false       | Pods     |       |
+| [piggysec.com/image-skip-verify-registry](#image-skip-verify-registry)                     | boolean | false       | Pods     |       |
 | [piggysec.com/piggy-default-secret-name-prefix](#piggy-default-secret-name-prefix)         | string  |             | Pods     |       |
 | [piggysec.com/piggy-default-secret-name-suffix](#piggy-default-secret-name-suffix)         | string  |             | Pods     |       |
 | [piggysec.com/piggy-dns-resolver](#piggy-dns-resolver)                                     | string  |             | Pods     |       |
@@ -47,13 +47,13 @@ You can add annotations to Kubernetes Pod objects to customize Piggy's behavior.
   - <a name="piggy-env-resource-cpu-limit">`piggysec.com/piggy-env-resource-cpu-limit`</a> overrides the piggy-env init-container resource CPU limit. Defaults to `200m`.
   - <a name="piggy-env-resource-memory-limit">`piggysec.com/piggy-env-resource-memory-limit`</a> overrides the piggy-env init-container resource memory limit. Defaults to `64Mi`.
   - <a name="piggy-psp-allow-privilege-escalation">`piggysec.com/piggy-psp-allow-privilege-escalation`</a> allow a piggy-env init-container   to run as root. Default to `false`
+  - <a name="piggy-skip-verify-tls">`piggysec.com/piggy-skip-verify-tls`</a> sets `PIGGY_SKIP_VERIFY_TLS` for proxy requests. Defaults to `true`. Set it to `false` to verify the proxy certificate. HTTPS is required in both cases.
   - <a name="piggy-address">`piggysec.com/piggy-address`</a> an endpoint of piggy-webhooks. This is required when it is running in proxy   mode.
-  - <a name="piggy-skip-verify-tls">`piggysec.com/piggy-skip-verify-tls`</a> Do not verify TLS certificate between application and piggy-webhooks.
   - <a name="piggy-ignore-no-env">`piggysec.com/piggy-ignore-no-env`</a> does not terminate the container if no variables are found in Secrets Manager. Defaults to `false`. Setting this value to `false` (the default) is recommended for most applications; the container will not start if required environment variables are missing.
   - <a name="piggy-enforce-integrity">`piggysec.com/piggy-enforce-integrity`</a> enforces checking command integrity before injecting secrets. Defaults to `true`. Setting this value to `true` is recommended for most applications. Setting it to `false` will allow piggy-env to run with different arguments.
+  - <a name="piggy-enforce-service-account">`piggysec.com/piggy-enforce-service-account`</a> requires a PIGGY_ALLOWED_SA allowlist in proxy mode. Setting it to `false` permits missing allowlists. Existing allowlists still apply. Defaults to `true`.
   - <a name="debug">`piggysec.com/debug`</a> allows to run piggy-env in debug mode. Default to `false`.
   - <a name="standalone">`piggysec.com/standalone`</a> allows to run piggy-env in standalone mode. Default to `false`. If this value is `true`, the [piggysec.com/piggy-address](#piggy-address) will not be used.
-  - <a name="piggy-enforce-service-account">`piggysec.com/piggy-enforce-service-account`</a> Force to check `PIGGY_ALLOWED_SA` env value in AWS secret manager
   - <a name="piggy-default-secret-name-prefix">`piggysec.com/piggy-default-secret-name-prefix`</a>Set default prefix string for secret name
   - <a name="piggy-default-secret-name-suffix">`piggysec.com/piggy-default-secret-name-suffix`</a>Set default suffix string for secret name
   - <a name="piggy-dns-resolver">`piggysec.com/piggy-dns-resolver`</a>Set Go DNS resolver such as `tcp`, `udp`. See [https://pkg.go.dev/net](https://pkg.go.dev/net)
@@ -67,4 +67,12 @@ You can add annotations to Kubernetes Pod objects to customize Piggy's behavior.
     2) `piggysec.com/image-pull-secret` annotation
     3) ServiceAccount permissions from the cloud provider
   - <a name="image-pull-secret-namespace">`piggysec.com/image-pull-secret-namespace`</a> specifies the namespace of the container image pull secret.
-  - <a name="image-skip-verify-registry">`piggysec.com/image-skip-verify-registry`</a> skips registry verification when trying to read the image. Defaults to `true`.
+  - <a name="image-skip-verify-registry">`piggysec.com/image-skip-verify-registry`</a> skips registry certificate verification when set to `true`. Defaults to `false`.
+
+### Environment settings
+
+Valid pod annotations override webhook environment settings. Restrict who can set these annotations through admission policy if workloads must follow cluster-wide rules.
+
+  - Webhook `PIGGY_ENFORCE_SERVICE_ACCOUNT` defaults to true. Setting it to false permits secrets without an allowlist.
+  - Webhook `IMAGE_SKIP_VERIFY_REGISTRY` defaults to false.
+  - Client `PIGGY_SKIP_VERIFY_TLS` defaults to true. HTTPS is required. Set this to false to authenticate the proxy certificate.
