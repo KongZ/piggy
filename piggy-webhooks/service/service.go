@@ -48,7 +48,7 @@ const ConfigImagePullSecret = "image-pull-secret"
 // ConfigImagePullSecretNamespace Container image pull secret namespace
 // #nosec G101 it is not a credential
 const ConfigImagePullSecretNamespace = "image-pull-secret-namespace"
-const ConfigImageSkipVerifyRegistry = "image-skip-verify-registry" // Default to true; not verify the registry
+const ConfigImageSkipVerifyRegistry = "image-skip-verify-registry" // Default to false; not verify the registry
 const ConfigStandalone = "standalone"                              // Default to false; use piggy-webhook to read secrets instead of pod
 const ConfigPiggyDNSResolver = "piggy-dns-resolver"                // Default to ""; Set Golang DNS resolver such as `tcp`, `udp`. See https://pkg.go.dev/net
 const ConfigPiggyInitialDelay = "piggy-initial-delay"              // Default to 0; Delay n[ns|us|ms|s|m|h] before requesting secret from piggy-webhooks or secret-manager e.g. 1s (1 second)
@@ -123,7 +123,10 @@ func GetEnvBool(name string, defaultValue bool) bool {
 	if val == "" {
 		return defaultValue
 	}
-	b, _ := strconv.ParseBool(val)
+	b, err := strconv.ParseBool(val)
+	if err != nil {
+		return defaultValue
+	}
 	return b
 }
 

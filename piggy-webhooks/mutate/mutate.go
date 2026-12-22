@@ -70,7 +70,7 @@ func (m *Mutating) mergeConfig(config *service.PiggyConfig, annotations map[stri
 	config.Debug = service.GetBoolValue(annotations, service.ConfigDebug, false)
 	config.ImagePullSecret = service.GetStringValue(annotations, service.ConfigImagePullSecret, "")
 	config.ImagePullSecretNamespace = service.GetStringValue(annotations, service.ConfigImagePullSecretNamespace, "")
-	config.ImageSkipVerifyRegistry = service.GetBoolValue(annotations, service.ConfigImageSkipVerifyRegistry, true)
+	config.ImageSkipVerifyRegistry = service.GetBoolValue(service.EmptyMap, service.ConfigImageSkipVerifyRegistry, false)
 	config.Standalone = service.GetBoolValue(annotations, service.ConfigStandalone, false)
 	config.PiggyDNSResolver = service.GetStringValue(annotations, service.ConfigPiggyDNSResolver, "")
 	config.PiggyInitialDelay = service.GetStringValue(annotations, service.ConfigPiggyInitialDelay, "")
