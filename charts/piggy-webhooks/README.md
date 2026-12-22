@@ -26,7 +26,7 @@ The following table lists the most commonly used configurable parameters of the 
 | -------------------------- | ----------------------------------- | ------------------------------ |
 | `replicaCount`             | Number of replicas                  | `1`                            |
 | `image.repository`         | Image repository                    | `ghcr.io/kongz/piggy-webhooks` |
-| `image.tag`                | Image tag                           | `0.7.0`                        |
+| `image.tag`                | Image tag                           | `0.8.0`                        |
 | `aws.roleArn`              | AWS IAM Role ARN for IRSA           | `""`                           |
 | `mutate.excludeNamespaces` | Namespaces to exclude from mutation | `[]`                           |
 | `debug`                    | Enable debug logging                | `false`                        |
