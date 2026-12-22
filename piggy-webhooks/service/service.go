@@ -155,8 +155,9 @@ func GetStringValue(annotations map[string]string, name string, defaultValue str
 // GetBoolValue get a boolean value from annotation map
 func GetBoolValue(annotations map[string]string, name string, defaultValue bool) bool {
 	if val, ok := annotations[Namespace+name]; ok {
-		b, _ := strconv.ParseBool(val)
-		return b
+		if b, err := strconv.ParseBool(val); err == nil {
+			return b
+		}
 	}
 	envName := strings.ToUpper(strings.ReplaceAll(name, "-", "_"))
 	return GetEnvBool(envName, defaultValue)
