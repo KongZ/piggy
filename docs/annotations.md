@@ -20,12 +20,12 @@ You can add annotations to Kubernetes Pod objects to customize Piggy's behavior.
 | [piggysec.com/piggy-address](#piggy-address)                                               | string  |             | Pods     |       |
 | [piggysec.com/piggy-ignore-no-env](#piggy-ignore-no-env)                                   | boolean | false       | Pods     |       |
 | [piggysec.com/piggy-enforce-integrity](#piggy-enforce-integrity)                           | boolean | true        | Pods     |       |
-| [piggysec.com/piggy-enforce-service-account](#piggy-enforce-service-account)            | boolean | true        | Pods     |       |
+| [piggysec.com/piggy-enforce-service-account](#piggy-enforce-service-account)               | boolean | true        | Pods     |       |
 | [piggysec.com/debug](#debug)                                                               | boolean | false       | Pods     |       |
 | [piggysec.com/standalone](#standalone)                                                     | boolean | false       | Pods     |       |
 | [piggysec.com/image-pull-secret](#image-pull-secret)                                       | string  |             | Pods     |       |
 | [piggysec.com/image-pull-secret-namespace](#image-pull-secret-namespace)                   | string  |             | Pods     |       |
-| [piggysec.com/image-skip-verify-registry](#image-skip-verify-registry)                  | boolean | false       | Pods     |       |
+| [piggysec.com/image-skip-verify-registry](#image-skip-verify-registry)                     | boolean | false       | Pods     |       |
 | [piggysec.com/piggy-default-secret-name-prefix](#piggy-default-secret-name-prefix)         | string  |             | Pods     |       |
 | [piggysec.com/piggy-default-secret-name-suffix](#piggy-default-secret-name-suffix)         | string  |             | Pods     |       |
 | [piggysec.com/piggy-dns-resolver](#piggy-dns-resolver)                                     | string  |             | Pods     |       |
