@@ -53,7 +53,7 @@ const ConfigStandalone = "standalone"                              // Default to
 const ConfigPiggyDNSResolver = "piggy-dns-resolver"                // Default to ""; Set Golang DNS resolver such as `tcp`, `udp`. See https://pkg.go.dev/net
 const ConfigPiggyInitialDelay = "piggy-initial-delay"              // Default to 0; Delay n[ns|us|ms|s|m|h] before requesting secret from piggy-webhooks or secret-manager e.g. 1s (1 second)
 const ConfigPiggyNumberOfRetry = "piggy-number-of-retry"           // Default to 0; Set number of retry retrieving secrets before giving up
-// Deprecated: The proxy ignores this annotation. Configure PIGGY_ENFORCE_SERVICE_ACCOUNT on the webhook.
+// ConfigPiggyEnforceServiceAccount lets pods require an allowlist when the webhook makes it optional.
 const ConfigPiggyEnforceServiceAccount = "piggy-enforce-service-account"
 const ConfigPiggyDefaultSecretNamePrefix = "piggy-default-secret-name-prefix" // Default to ""; Set default prefix string for secret name
 const ConfigPiggyDefaultSecretNameSuffix = "piggy-default-secret-name-suffix" // Default to ""; Set default suffix string for secret name

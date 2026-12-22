@@ -369,4 +369,21 @@ func TestGetSecretEnforcementIsServerControlled(t *testing.T) {
 	value = `{"PIGGY_ALLOWED_SA":"other:sa","DB_USER":"admin"}`
 	_, _, err = svc.GetSecret(payload)
 	assert.ErrorIs(t, err, ErrorAuthorized)
+
+	value = `{"DB_USER":"admin"}`
+	for _, annotation := range []string{"true", "", "invalid"} {
+		pod.Annotations[Namespace+ConfigPiggyEnforceServiceAccount] = annotation
+		if annotation == "" {
+			delete(pod.Annotations, Namespace+ConfigPiggyEnforceServiceAccount)
+		}
+		_, otherClient, otherSvc := setupTest(pod)
+		mockTokenReview(otherClient, "system:serviceaccount:default:test-sa", true)
+		otherSvc.awsFactory = svc.awsFactory
+		_, _, err := otherSvc.GetSecret(payload)
+		if annotation == "true" {
+			assert.ErrorIs(t, err, ErrorAuthorized)
+		} else {
+			assert.NoError(t, err)
+		}
+	}
 }

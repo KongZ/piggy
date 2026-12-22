@@ -106,7 +106,9 @@ env:
 
 ### Upgrading proxy deployments
 
-The webhook ignores the former `piggysec.com/piggy-enforce-service-account` pod annotation. Only the webhook environment variable `PIGGY_ENFORCE_SERVICE_ACCOUNT` controls whether an allowlist is required. It defaults to `true`. Setting it to `false` permits missing allowlists for all workloads using that webhook. Existing allowlists still apply.
+The webhook setting `PIGGY_ENFORCE_SERVICE_ACCOUNT` defaults to `true`. Pods can still require an allowlist with `piggysec.com/piggy-enforce-service-account: "true"` when the webhook setting is off. Existing allowlists always apply.
+
+**Migration required for pods relying on a false annotation.** Before upgrading, add the intended `namespace:service_account` to `PIGGY_ALLOWED_SA` for each affected secret or parameter path. A pod annotation of `"false"` can no longer disable webhook enforcement.
 
 The pod annotation `piggysec.com/image-skip-verify-registry` (default `false`) still overrides the webhook environment setting. Restrict this override in untrusted namespaces.
 
