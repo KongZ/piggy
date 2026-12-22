@@ -17,34 +17,36 @@ Current release requires AWS IRSA to provide IAM permissions to Piggy for unseal
 setup IRSA on AWS. See [https://docs.aws.amazon.com/eks/latest/userguide/iam-roles-for-service-accounts.html] for complete details on setting up IRSA.
 Alternatively, you can use Terraform to setup IRSA. See [https://github.com/terraform-aws-modules/terraform-aws-eks/tree/master/examples/irsa]
 
-The simplest IRSA Policy for Piggy webhooks
+The simplest IRSA policy for Piggy Webhooks allows the webhook to read any secret in Secrets Manager.
 
 ```json
 {
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "PiggySecretReadOnly",
-      "Action": [
-        "secretsmanager:DescribeSecret",
-        "secretsmanager:GetResourcePolicy",
-        "secretsmanager:GetSecretValue",
-        "secretsmanager:ListSecretVersionIds",
-        "secretsmanager:ListSecrets"
-      ],
       "Effect": "Allow",
+      "Action": "secretsmanager:GetSecretValue",
       "Resource": "*"
-    },
+    }
+  ]
+}
+```
+
+For a customer-managed KMS key, grant `kms:Decrypt` on the specific key ARN and ensure its key policy allows the role. This also applies to encrypted SSM parameters.
+
+If you use private ECR images, add this policy so the webhook can read image metadata.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
     {
-      "Sid": "PiggyECRReadOnly",
+      "Effect": "Allow",
       "Action": [
-        "ecr:BatchCheckLayerAvailability",
-        "ecr:BatchGetImage",
-        "ecr:DescribeImages",
         "ecr:GetAuthorizationToken",
+        "ecr:BatchGetImage",
         "ecr:GetDownloadUrlForLayer"
       ],
-      "Effect": "Allow",
       "Resource": "*"
     }
   ]
@@ -100,7 +102,7 @@ env:
 
 ### Upgrading proxy deployments
 
-Pod annotations `piggysec.com/piggy-enforce-service-account` (default `true`) and `piggysec.com/image-skip-verify-registry` (default `false`) override webhook environment settings. Restrict these overrides in untrusted namespaces.
+The pod annotation `piggysec.com/image-skip-verify-registry` (default `false`) still overrides the webhook environment setting. Restrict this override in untrusted namespaces.
 
 Before upgrading, add `PIGGY_ALLOWED_SA` to each Secrets Manager object or SSM parameter path. Use pod-bound service account tokens with the Kubernetes API audience. TokenReview must return the matching pod name and UID. Legacy unbound tokens are rejected.
 
@@ -395,28 +397,15 @@ And the environment variable are
 
 The `ssm:GetParametersByPath` permission is required for reading from Parameter Store.
 
-Example minimum policy for reading values from SSM Parameter Store:
+This policy lets the webhook read any parameter path. Piggy reads each path recursively and applies one allowlist to the combined result.
 
 ```json
 {
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "PiggySSM",
       "Effect": "Allow",
-      "Action": ["ssm:GetParametersByPath"],
-      "Resource": "*"
-    },
-    {
-      "Sid": "PiggyECRReadOnly",
-      "Action": [
-        "ecr:BatchCheckLayerAvailability",
-        "ecr:BatchGetImage",
-        "ecr:DescribeImages",
-        "ecr:GetAuthorizationToken",
-        "ecr:GetDownloadUrlForLayer"
-      ],
-      "Effect": "Allow",
+      "Action": "ssm:GetParametersByPath",
       "Resource": "*"
     }
   ]

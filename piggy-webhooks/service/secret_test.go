@@ -336,3 +336,54 @@ func TestRejectTokenFromPreviousPod(t *testing.T) {
 	_, _, err := svc.GetSecret(&GetSecretPayload{Name: pod.Name, Token: "test-token"})
 	assert.ErrorIs(t, err, ErrorAuthorized)
 }
+
+func TestGetSecretEnforcementIsServerControlled(t *testing.T) {
+	pod := newPod("default", "test-pod", "test-sa", map[string]string{
+		Namespace + ConfigPiggyUID:                   `{"id":"sig"}`,
+		Namespace + ConfigPiggyEnforceServiceAccount: "false",
+	})
+	_, client, svc := setupTest(pod)
+	mockTokenReview(client, "system:serviceaccount:default:test-sa", true)
+	value := `{"DB_USER":"admin"}`
+	svc.awsFactory = &MockAWSClientFactory{
+		GetSecretsManagerClientFunc: func(context.Context, string) (SecretsManagerClient, error) {
+			return &MockSecretsManagerClient{
+				GetSecretValueFunc: func(context.Context, *secretsmanager.GetSecretValueInput, ...func(*secretsmanager.Options)) (*secretsmanager.GetSecretValueOutput, error) {
+					return &secretsmanager.GetSecretValueOutput{SecretString: &value}, nil
+				},
+			}, nil
+		},
+	}
+	payload := &GetSecretPayload{Name: pod.Name, Token: "token", UID: "id", Signature: "sig"}
+	for _, setting := range []string{"", "true", "invalid"} {
+		t.Setenv("PIGGY_ENFORCE_SERVICE_ACCOUNT", setting)
+		env, _, err := svc.GetSecret(payload)
+		assert.ErrorIs(t, err, ErrorAuthorized)
+		assert.Empty(t, env)
+	}
+	t.Setenv("PIGGY_ENFORCE_SERVICE_ACCOUNT", "false")
+	env, _, err := svc.GetSecret(payload)
+	if assert.NoError(t, err) {
+		assert.Equal(t, "admin", (*env)["DB_USER"])
+	}
+	value = `{"PIGGY_ALLOWED_SA":"other:sa","DB_USER":"admin"}`
+	_, _, err = svc.GetSecret(payload)
+	assert.ErrorIs(t, err, ErrorAuthorized)
+
+	value = `{"DB_USER":"admin"}`
+	for _, annotation := range []string{"true", "", "invalid"} {
+		pod.Annotations[Namespace+ConfigPiggyEnforceServiceAccount] = annotation
+		if annotation == "" {
+			delete(pod.Annotations, Namespace+ConfigPiggyEnforceServiceAccount)
+		}
+		_, otherClient, otherSvc := setupTest(pod)
+		mockTokenReview(otherClient, "system:serviceaccount:default:test-sa", true)
+		otherSvc.awsFactory = svc.awsFactory
+		_, _, err := otherSvc.GetSecret(payload)
+		if annotation == "true" {
+			assert.ErrorIs(t, err, ErrorAuthorized)
+		} else {
+			assert.NoError(t, err)
+		}
+	}
+}

@@ -242,7 +242,7 @@ func (s *Service) GetSecret(payload *GetSecretPayload) (*SanitizedEnv, Info, err
 		AWSRegion:                    GetStringValue(annotations, ConfigAWSRegion, ""),
 		PodServiceAccountName:        tokenSa,
 		PiggyEnforceIntegrity:        GetBoolValue(annotations, ConfigPiggyEnforceIntegrity, true),
-		PiggyEnforceServiceAccount:   GetBoolValue(annotations, ConfigPiggyEnforceServiceAccount, true),
+		PiggyEnforceServiceAccount:   GetEnvBool("PIGGY_ENFORCE_SERVICE_ACCOUNT", true) || GetBoolValue(annotations, ConfigPiggyEnforceServiceAccount, false),
 		PiggyDefaultSecretNamePrefix: defaultPrefix,
 		PiggyDefaultSecretNameSuffix: defaultSuffix,
 	}

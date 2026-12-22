@@ -89,14 +89,9 @@ func TestGetIntValue(t *testing.T) {
 	assert.Equal(t, 0, GetIntValue(invalidAnnotations, "test-int", 0))
 }
 
-func TestSecurityAnnotationOverrides(t *testing.T) {
-	t.Setenv("PIGGY_ENFORCE_SERVICE_ACCOUNT", "")
+func TestRegistryAnnotationOverride(t *testing.T) {
 	t.Setenv("IMAGE_SKIP_VERIFY_REGISTRY", "")
-	assert.True(t, GetBoolValue(nil, ConfigPiggyEnforceServiceAccount, true))
 	assert.False(t, GetBoolValue(nil, ConfigImageSkipVerifyRegistry, false))
-	a := map[string]string{Namespace + ConfigPiggyEnforceServiceAccount: "false", Namespace + ConfigImageSkipVerifyRegistry: "true"}
-	assert.False(t, GetBoolValue(a, ConfigPiggyEnforceServiceAccount, true))
+	a := map[string]string{Namespace + ConfigImageSkipVerifyRegistry: "true"}
 	assert.True(t, GetBoolValue(a, ConfigImageSkipVerifyRegistry, false))
-	a[Namespace+ConfigPiggyEnforceServiceAccount] = "invalid"
-	assert.True(t, GetBoolValue(a, ConfigPiggyEnforceServiceAccount, true))
 }

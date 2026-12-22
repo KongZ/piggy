@@ -20,7 +20,7 @@ You can add annotations to Kubernetes Pod objects to customize Piggy's behavior.
 | [piggysec.com/piggy-address](#piggy-address)                                               | string  |             | Pods     |       |
 | [piggysec.com/piggy-ignore-no-env](#piggy-ignore-no-env)                                   | boolean | false       | Pods     |       |
 | [piggysec.com/piggy-enforce-integrity](#piggy-enforce-integrity)                           | boolean | true        | Pods     |       |
-| [piggysec.com/piggy-enforce-service-account](#piggy-enforce-service-account)               | boolean | true        | Pods     |       |
+| [piggysec.com/piggy-enforce-service-account](#piggy-enforce-service-account)               | boolean | inherited   | Pods     |       |
 | [piggysec.com/debug](#debug)                                                               | boolean | false       | Pods     |       |
 | [piggysec.com/standalone](#standalone)                                                     | boolean | false       | Pods     |       |
 | [piggysec.com/image-pull-secret](#image-pull-secret)                                       | string  |             | Pods     |       |
@@ -51,7 +51,7 @@ You can add annotations to Kubernetes Pod objects to customize Piggy's behavior.
   - <a name="piggy-address">`piggysec.com/piggy-address`</a> an endpoint of piggy-webhooks. This is required when it is running in proxy   mode.
   - <a name="piggy-ignore-no-env">`piggysec.com/piggy-ignore-no-env`</a> does not terminate the container if no variables are found in Secrets Manager. Defaults to `false`. Setting this value to `false` (the default) is recommended for most applications; the container will not start if required environment variables are missing.
   - <a name="piggy-enforce-integrity">`piggysec.com/piggy-enforce-integrity`</a> enforces checking command integrity before injecting secrets. Defaults to `true`. Setting this value to `true` is recommended for most applications. Setting it to `false` will allow piggy-env to run with different arguments.
-  - <a name="piggy-enforce-service-account">`piggysec.com/piggy-enforce-service-account`</a> requires a PIGGY_ALLOWED_SA allowlist in proxy mode. Setting it to `false` permits missing allowlists. Existing allowlists still apply. Defaults to `true`.
+  - <a name="piggy-enforce-service-account">`piggysec.com/piggy-enforce-service-account`</a> requires a PIGGY_ALLOWED_SA allowlist in proxy mode. A pod can require an allowlist even when the webhook has `PIGGY_ENFORCE_SERVICE_ACCOUNT=false`. Setting this annotation to `false` cannot relax webhook enforcement. Existing allowlists always apply.
   - <a name="debug">`piggysec.com/debug`</a> allows to run piggy-env in debug mode. Default to `false`.
   - <a name="standalone">`piggysec.com/standalone`</a> allows to run piggy-env in standalone mode. Default to `false`. If this value is `true`, the [piggysec.com/piggy-address](#piggy-address) will not be used.
   - <a name="piggy-default-secret-name-prefix">`piggysec.com/piggy-default-secret-name-prefix`</a>Set default prefix string for secret name
