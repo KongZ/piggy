@@ -17,7 +17,7 @@ Current release requires AWS IRSA to provide IAM permissions to Piggy for unseal
 setup IRSA on AWS. See [https://docs.aws.amazon.com/eks/latest/userguide/iam-roles-for-service-accounts.html] for complete details on setting up IRSA.
 Alternatively, you can use Terraform to setup IRSA. See [https://github.com/terraform-aws-modules/terraform-aws-eks/tree/master/examples/irsa]
 
-Use this example for a webhook that reads one Secrets Manager secret. Replace the example ARN with the complete ARN of your secret, including its generated six-character suffix. List additional approved ARNs explicitly.
+The simplest IRSA policy for Piggy Webhooks allows the webhook to read any secret in Secrets Manager.
 
 ```json
 {
@@ -26,7 +26,7 @@ Use this example for a webhook that reads one Secrets Manager secret. Replace th
     {
       "Effect": "Allow",
       "Action": "secretsmanager:GetSecretValue",
-      "Resource": "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:myapp/sample/production-AbCdEf"
+      "Resource": "*"
     }
   ]
 }
@@ -34,7 +34,7 @@ Use this example for a webhook that reads one Secrets Manager secret. Replace th
 
 For a customer-managed KMS key, grant `kms:Decrypt` on the specific key ARN and ensure its key policy allows the role. This also applies to encrypted SSM parameters.
 
-If the webhook needs private ECR image metadata, add the following policy with your repository ARN. Only the registry authentication token requires a wildcard resource.
+If you use private ECR images, add this policy so the webhook can read image metadata.
 
 ```json
 {
@@ -42,16 +42,12 @@ If the webhook needs private ECR image metadata, add the following policy with y
   "Statement": [
     {
       "Effect": "Allow",
-      "Action": "ecr:GetAuthorizationToken",
-      "Resource": "*"
-    },
-    {
-      "Effect": "Allow",
       "Action": [
+        "ecr:GetAuthorizationToken",
         "ecr:BatchGetImage",
         "ecr:GetDownloadUrlForLayer"
       ],
-      "Resource": "arn:aws:ecr:ap-southeast-1:123456789012:repository/myapp"
+      "Resource": "*"
     }
   ]
 }
@@ -105,10 +101,6 @@ env:
 ## Proxy mode
 
 ### Upgrading proxy deployments
-
-The webhook setting `PIGGY_ENFORCE_SERVICE_ACCOUNT` defaults to `true`. Pods can still require an allowlist with `piggysec.com/piggy-enforce-service-account: "true"` when the webhook setting is off. Existing allowlists always apply.
-
-**Migration required for pods relying on a false annotation.** Before upgrading, add the intended `namespace:service_account` to `PIGGY_ALLOWED_SA` for each affected secret or parameter path. A pod annotation of `"false"` can no longer disable webhook enforcement.
 
 The pod annotation `piggysec.com/image-skip-verify-registry` (default `false`) still overrides the webhook environment setting. Restrict this override in untrusted namespaces.
 
@@ -405,7 +397,7 @@ And the environment variable are
 
 The `ssm:GetParametersByPath` permission is required for reading from Parameter Store.
 
-For the example above, grant access to the specific path and its descendants. Replace the region, account, and path with your own. Piggy reads recursively and applies one allowlist to the combined result. Keep paths with different access rules in separate trees and avoid granting access to their common parent.
+This policy lets the webhook read any parameter path. Piggy reads each path recursively and applies one allowlist to the combined result.
 
 ```json
 {
@@ -414,10 +406,7 @@ For the example above, grant access to the specific path and its descendants. Re
     {
       "Effect": "Allow",
       "Action": "ssm:GetParametersByPath",
-      "Resource": [
-        "arn:aws:ssm:ap-southeast-1:123456789012:parameter/demo/sample/test",
-        "arn:aws:ssm:ap-southeast-1:123456789012:parameter/demo/sample/test/*"
-      ]
+      "Resource": "*"
     }
   ]
 }
