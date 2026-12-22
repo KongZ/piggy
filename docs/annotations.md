@@ -73,6 +73,6 @@ You can add annotations to Kubernetes Pod objects to customize Piggy's behavior.
 
 Valid pod annotations override webhook environment settings. Restrict who can set these annotations through admission policy if workloads must follow cluster-wide rules.
 
-- Webhook `PIGGY_ENFORCE_SERVICE_ACCOUNT` defaults to true. Setting it to false permits secrets without an allowlist.
-- Webhook `IMAGE_SKIP_VERIFY_REGISTRY` defaults to false.
-- Client `PIGGY_SKIP_VERIFY_TLS` defaults to true. HTTPS is required. Set this to false to authenticate the proxy certificate.
+  - Webhook `PIGGY_ENFORCE_SERVICE_ACCOUNT` defaults to true. Setting it to false permits secrets without an allowlist.
+  - Webhook `IMAGE_SKIP_VERIFY_REGISTRY` defaults to false.
+  - Client `PIGGY_SKIP_VERIFY_TLS` defaults to true. HTTPS is required. Set this to false to authenticate the proxy certificate.
