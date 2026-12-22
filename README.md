@@ -17,35 +17,41 @@ Current release requires AWS IRSA to provide IAM permissions to Piggy for unseal
 setup IRSA on AWS. See [https://docs.aws.amazon.com/eks/latest/userguide/iam-roles-for-service-accounts.html] for complete details on setting up IRSA.
 Alternatively, you can use Terraform to setup IRSA. See [https://github.com/terraform-aws-modules/terraform-aws-eks/tree/master/examples/irsa]
 
-The simplest IRSA Policy for Piggy webhooks
+Use this example for a webhook that reads one Secrets Manager secret. Replace the example ARN with the complete ARN of your secret, including its generated six-character suffix. List additional approved ARNs explicitly.
 
 ```json
 {
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "PiggySecretReadOnly",
-      "Action": [
-        "secretsmanager:DescribeSecret",
-        "secretsmanager:GetResourcePolicy",
-        "secretsmanager:GetSecretValue",
-        "secretsmanager:ListSecretVersionIds",
-        "secretsmanager:ListSecrets"
-      ],
       "Effect": "Allow",
+      "Action": "secretsmanager:GetSecretValue",
+      "Resource": "arn:aws:secretsmanager:ap-southeast-1:123456789012:secret:myapp/sample/production-AbCdEf"
+    }
+  ]
+}
+```
+
+For a customer-managed KMS key, grant `kms:Decrypt` on the specific key ARN and ensure its key policy allows the role. This also applies to encrypted SSM parameters.
+
+If the webhook needs private ECR image metadata, add the following policy with your repository ARN. Only the registry authentication token requires a wildcard resource.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "ecr:GetAuthorizationToken",
       "Resource": "*"
     },
     {
-      "Sid": "PiggyECRReadOnly",
+      "Effect": "Allow",
       "Action": [
-        "ecr:BatchCheckLayerAvailability",
         "ecr:BatchGetImage",
-        "ecr:DescribeImages",
-        "ecr:GetAuthorizationToken",
         "ecr:GetDownloadUrlForLayer"
       ],
-      "Effect": "Allow",
-      "Resource": "*"
+      "Resource": "arn:aws:ecr:ap-southeast-1:123456789012:repository/myapp"
     }
   ]
 }
@@ -100,7 +106,9 @@ env:
 
 ### Upgrading proxy deployments
 
-Pod annotations `piggysec.com/piggy-enforce-service-account` (default `true`) and `piggysec.com/image-skip-verify-registry` (default `false`) override webhook environment settings. Restrict these overrides in untrusted namespaces.
+The webhook ignores the former `piggysec.com/piggy-enforce-service-account` pod annotation. Only the webhook environment variable `PIGGY_ENFORCE_SERVICE_ACCOUNT` controls whether an allowlist is required. It defaults to `true`. Setting it to `false` permits missing allowlists for all workloads using that webhook. Existing allowlists still apply.
+
+The pod annotation `piggysec.com/image-skip-verify-registry` (default `false`) still overrides the webhook environment setting. Restrict this override in untrusted namespaces.
 
 Before upgrading, add `PIGGY_ALLOWED_SA` to each Secrets Manager object or SSM parameter path. Use pod-bound service account tokens with the Kubernetes API audience. TokenReview must return the matching pod name and UID. Legacy unbound tokens are rejected.
 
@@ -395,29 +403,19 @@ And the environment variable are
 
 The `ssm:GetParametersByPath` permission is required for reading from Parameter Store.
 
-Example minimum policy for reading values from SSM Parameter Store:
+For the example above, grant access to the specific path and its descendants. Replace the region, account, and path with your own. Piggy reads recursively and applies one allowlist to the combined result. Keep paths with different access rules in separate trees and avoid granting access to their common parent.
 
 ```json
 {
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "PiggySSM",
       "Effect": "Allow",
-      "Action": ["ssm:GetParametersByPath"],
-      "Resource": "*"
-    },
-    {
-      "Sid": "PiggyECRReadOnly",
-      "Action": [
-        "ecr:BatchCheckLayerAvailability",
-        "ecr:BatchGetImage",
-        "ecr:DescribeImages",
-        "ecr:GetAuthorizationToken",
-        "ecr:GetDownloadUrlForLayer"
-      ],
-      "Effect": "Allow",
-      "Resource": "*"
+      "Action": "ssm:GetParametersByPath",
+      "Resource": [
+        "arn:aws:ssm:ap-southeast-1:123456789012:parameter/demo/sample/test",
+        "arn:aws:ssm:ap-southeast-1:123456789012:parameter/demo/sample/test/*"
+      ]
     }
   ]
 }

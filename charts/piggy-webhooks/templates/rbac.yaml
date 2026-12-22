@@ -7,25 +7,12 @@ rules:
   - apiGroups:
       - ""
     resources:
-      - secrets # required to read secrets so it can find `piggy:xxx` text and replace it with actual secret value
-      - configmaps # required to read configmaps so it can find `piggy:xxx` text and replace it with actual secret value
+      - secrets
+      - configmaps
       - pods
-    verbs:
-      - "get"
-      - "update"
-  - apiGroups:
-      - ""
-    resources:
       - serviceaccounts
     verbs:
       - "get"
-  - apiGroups:
-      - ""
-    resources:
-      - configmaps
-    verbs:
-      - "create"
-      - "update"
   - apiGroups:
       - authentication.k8s.io
     resources:
