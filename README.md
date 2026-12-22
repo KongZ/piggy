@@ -104,7 +104,7 @@ Pod annotations `piggysec.com/piggy-enforce-service-account` (default `true`) an
 
 Before upgrading, add `PIGGY_ALLOWED_SA` to each Secrets Manager object or SSM parameter path. Use pod-bound service account tokens with the Kubernetes API audience. TokenReview must return the matching pod name and UID. Legacy unbound tokens are rejected.
 
-Proxy mode requires HTTPS. By default the client skips certificate verification, so an active interceptor could impersonate the proxy and receive the service account token. To verify the proxy, set `PIGGY_SKIP_VERIFY_TLS=false` in the workload and use system roots or provide a PEM CA bundle in `PIGGY_CA_CERT`.
+Proxy mode requires HTTPS. By default the client skips certificate verification, so an active interceptor could impersonate the proxy and receive the service account token. To verify the proxy, set the pod annotation `piggysec.com/piggy-skip-verify-tls: "false"` (default `"true"`) or set `PIGGY_SKIP_VERIFY_TLS=false` in the workload and use system roots or provide a PEM CA bundle in `PIGGY_CA_CERT`.
 
 For private registries, install the CA in the webhook trust store or set `SSL_CERT_FILE` to a mounted CA bundle.
 

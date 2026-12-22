@@ -61,6 +61,7 @@ func (m *Mutating) mergeConfig(config *service.PiggyConfig, annotations map[stri
 	config.PiggyResourceCPULimit, _ = resource.ParseQuantity(service.GetStringValue(annotations, service.ConfigPiggyEnvResourceCPULimit, "200m"))
 	config.PiggyResourceMemoryLimit, _ = resource.ParseQuantity(service.GetStringValue(annotations, service.ConfigPiggyEnvResourceMemoryLimit, "64Mi"))
 	config.PiggyPspAllowPrivilegeEscalation = service.GetBoolValue(annotations, service.ConfigPiggyPSPAllowPrivilegeEscalation, false)
+	config.PiggySkipVerifyTLS = service.GetStringValue(annotations, service.ConfigPiggySkipVerifyTLS, "")
 	config.PiggyAddress = service.GetStringValue(annotations, service.ConfigPiggyAddress, "")
 	config.PiggyIgnoreNoEnv = service.GetBoolValue(annotations, service.ConfigPiggyIgnoreNoEnv, false)
 	config.PiggyEnforceIntegrity = service.GetBoolValue(annotations, service.ConfigPiggyEnforceIntegrity, true)

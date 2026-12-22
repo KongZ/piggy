@@ -16,6 +16,7 @@ You can add annotations to Kubernetes Pod objects to customize Piggy's behavior.
 | [piggysec.com/piggy-env-resource-cpu-limit](#piggy-env-resource-cpu-limit)                 | string  |             | Pods     |       |
 | [piggysec.com/piggy-env-resource-memory-limit](#piggy-env-resource-memory-limit)           | string  |             | Pods     |       |
 | [piggysec.com/piggy-psp-allow-privilege-escalation](#piggy-psp-allow-privilege-escalation) | boolean | false       | Pods     |       |
+| [piggysec.com/piggy-skip-verify-tls](#piggy-skip-verify-tls)                               | boolean | true        | Pods     |       |
 | [piggysec.com/piggy-address](#piggy-address)                                               | string  |             | Pods     |       |
 | [piggysec.com/piggy-ignore-no-env](#piggy-ignore-no-env)                                   | boolean | false       | Pods     |       |
 | [piggysec.com/piggy-enforce-integrity](#piggy-enforce-integrity)                           | boolean | true        | Pods     |       |
@@ -46,6 +47,7 @@ You can add annotations to Kubernetes Pod objects to customize Piggy's behavior.
   - <a name="piggy-env-resource-cpu-limit">`piggysec.com/piggy-env-resource-cpu-limit`</a> overrides the piggy-env init-container resource CPU limit. Defaults to `200m`.
   - <a name="piggy-env-resource-memory-limit">`piggysec.com/piggy-env-resource-memory-limit`</a> overrides the piggy-env init-container resource memory limit. Defaults to `64Mi`.
   - <a name="piggy-psp-allow-privilege-escalation">`piggysec.com/piggy-psp-allow-privilege-escalation`</a> allow a piggy-env init-container   to run as root. Default to `false`
+  - <a name="piggy-skip-verify-tls">`piggysec.com/piggy-skip-verify-tls`</a> sets `PIGGY_SKIP_VERIFY_TLS` for proxy requests. Defaults to `true`. Set it to `false` to verify the proxy certificate. HTTPS is required in both cases.
   - <a name="piggy-address">`piggysec.com/piggy-address`</a> an endpoint of piggy-webhooks. This is required when it is running in proxy   mode.
   - <a name="piggy-ignore-no-env">`piggysec.com/piggy-ignore-no-env`</a> does not terminate the container if no variables are found in Secrets Manager. Defaults to `false`. Setting this value to `false` (the default) is recommended for most applications; the container will not start if required environment variables are missing.
   - <a name="piggy-enforce-integrity">`piggysec.com/piggy-enforce-integrity`</a> enforces checking command integrity before injecting secrets. Defaults to `true`. Setting this value to `true` is recommended for most applications. Setting it to `false` will allow piggy-env to run with different arguments.

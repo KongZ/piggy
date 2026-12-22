@@ -117,6 +117,10 @@ func (m *Mutating) mutateContainer(uid string, config *service.PiggyConfig, cont
 	if config.Standalone {
 		envs = append(envs, corev1.EnvVar{Name: "PIGGY_STANDALONE", Value: "true"})
 	} else if config.PiggyAddress != "" {
+		// Leave existing workload settings intact when the client supplies the default.
+		if config.PiggySkipVerifyTLS != "" {
+			envs = append(envs, corev1.EnvVar{Name: "PIGGY_SKIP_VERIFY_TLS", Value: config.PiggySkipVerifyTLS})
+		}
 		envs = append(envs, corev1.EnvVar{
 			Name:  "PIGGY_ADDRESS",
 			Value: config.PiggyAddress,

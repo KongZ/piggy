@@ -319,6 +319,11 @@ func TestMergeConfig(t *testing.T) {
 	assert.True(t, config.PiggyPspAllowPrivilegeEscalation)
 	assert.True(t, config.Debug)
 	assert.Equal(t, "http://env-address", config.PiggyAddress)
+	for _, value := range []string{"true", "false"} {
+		annotations[service.Namespace+service.ConfigPiggySkipVerifyTLS] = value
+		m.mergeConfig(config, annotations)
+		assert.Equal(t, value, config.PiggySkipVerifyTLS)
+	}
 }
 
 // TestMutateCommand_Error checks that mutation fails if image config fetching fails.
@@ -381,6 +386,7 @@ func TestMutateContainer_FullConfig(t *testing.T) {
 		AWSSecretName:         "my-secret",
 		AWSRegion:             "us-east-1",
 		PiggyAddress:          "http://piggy",
+		PiggySkipVerifyTLS:    "false",
 		PiggyIgnoreNoEnv:      true,
 		PiggyDNSResolver:      "1.1.1.1",
 		PiggyInitialDelay:     "5s",
@@ -406,6 +412,7 @@ func TestMutateContainer_FullConfig(t *testing.T) {
 
 	env := pod.Spec.Containers[0].Env
 	assert.Contains(t, env, corev1.EnvVar{Name: "PIGGY_AWS_REGION", Value: "us-east-1"})
+	assert.Contains(t, env, corev1.EnvVar{Name: "PIGGY_SKIP_VERIFY_TLS", Value: "false"})
 	assert.Contains(t, env, corev1.EnvVar{Name: "PIGGY_ADDRESS", Value: "http://piggy"})
 	assert.Contains(t, env, corev1.EnvVar{Name: "PIGGY_IGNORE_NO_ENV", Value: "true"})
 	assert.Contains(t, env, corev1.EnvVar{Name: "PIGGY_DNS_RESOLVER", Value: "1.1.1.1"})
