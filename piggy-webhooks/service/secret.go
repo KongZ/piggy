@@ -225,7 +225,7 @@ func (s *Service) GetSecret(payload *GetSecretPayload) (*SanitizedEnv, Info, err
 		if !GetEnvBool(EnvAcceptLegacyToken, true) {
 			return nil, info, errors.New("token is not authenticated")
 		}
-		// Kubernetes API audience token from piggy-env older than 0.8.2
+		// Kubernetes API audience token from piggy-env older than 0.8.3
 		if review, err = s.reviewToken(payload.Token, nil); err != nil {
 			return nil, info, err
 		}

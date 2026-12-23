@@ -32,7 +32,7 @@ const TokenMountPath = "/var/run/secrets/piggysec.com/serviceaccount"
 // TokenExpirationSeconds is the projected token lifetime; the kubelet refreshes it before expiry
 const TokenExpirationSeconds = 600
 
-// EnvAcceptLegacyToken lets /secret accept Kubernetes API audience tokens from piggy-env older than 0.8.2
+// EnvAcceptLegacyToken lets /secret accept Kubernetes API audience tokens from piggy-env older than 0.8.3
 const EnvAcceptLegacyToken = "PIGGY_ACCEPT_LEGACY_TOKEN"
 const PrefixPiggy = "piggy:"
 

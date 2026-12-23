@@ -298,7 +298,7 @@ Without `PIGGY_CA_CERT`, `piggy-env` uses the system roots in its image.
 
 ## Known limitations
 
-- **Token audience**: while `PIGGY_ACCEPT_LEGACY_TOKEN` is `true`, pods created before 0.8.2 send their default service account token, which is valid for the Kubernetes API. Whoever terminates the proxy TLS connection can use it as that service account. The `piggy` audience token is rejected by the Kubernetes API.
+- **Token audience**: while `PIGGY_ACCEPT_LEGACY_TOKEN` is `true`, pods created before 0.8.3 send their default service account token, which is valid for the Kubernetes API. Whoever terminates the proxy TLS connection can use it as that service account. The `piggy` audience token is rejected by the Kubernetes API.
 - **`/mutate` is reachable by any pod**: `/mutate` and `/secret` share one listener, and EKS does not let the API server present a client certificate. Set `PIGGY_ALLOW_CROSS_NAMESPACE_IMAGE_PULL_SECRET=false`; the remaining exposure is learning whether a Secret or ConfigMap name exists.
 - **Command integrity**: the signature is a SHA-256 of the container command, stored in the `piggysec.com/piggy-uid` annotation. Code in the pod can rebuild the request. With `true`, it can do so at any time; with `strict`, only during the container's startup window.
 - **Secrets in the process environment**: resolved secrets are environment variables of the application process. Any code execution in the container can read them from `/proc/<pid>/environ`.

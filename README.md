@@ -106,7 +106,7 @@ The pod annotation `piggysec.com/image-skip-verify-registry` (default `false`) s
 
 The pod annotation `piggysec.com/image-pull-secret-namespace` lets the webhook read image pull secrets from another namespace. Set `PIGGY_ALLOW_CROSS_NAMESPACE_IMAGE_PULL_SECRET=false` on the webhook to keep pull secrets in the pod namespace.
 
-Before upgrading, add `PIGGY_ALLOWED_SA` to each Secrets Manager object or SSM parameter path. TokenReview must return the matching pod name and UID. Legacy unbound tokens are rejected. From 0.8.2, `piggy-env` authenticates with a pod-bound token for the `piggy` audience; see [Upgrading to the piggy token](docs/upgrade-piggy-token.md).
+Before upgrading, add `PIGGY_ALLOWED_SA` to each Secrets Manager object or SSM parameter path. TokenReview must return the matching pod name and UID. Legacy unbound tokens are rejected. From 0.8.3, `piggy-env` authenticates with a pod-bound token for the `piggy` audience; see [Upgrading to the piggy token](docs/upgrade-piggy-token.md).
 
 Proxy mode requires HTTPS. By default the client skips certificate verification, so an active interceptor could impersonate the proxy and receive the service account token. To verify the proxy, set the pod annotation `piggysec.com/piggy-skip-verify-tls: "false"` (default `"true"`) or set `PIGGY_SKIP_VERIFY_TLS=false` in the workload and use system roots or provide a PEM CA bundle in `PIGGY_CA_CERT`.
 

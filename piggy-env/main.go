@@ -206,7 +206,7 @@ func injectSecrets(references map[string]string, env *sanitizedEnv) error {
 // requestTimeout bounds each request to piggy-webhooks, including connect and TLS handshake
 var requestTimeout = 10 * time.Second
 
-// tokenPaths lists the piggy audience token first, then the Kubernetes API token used before 0.8.2
+// tokenPaths lists the piggy audience token first, then the Kubernetes API token used before 0.8.3
 var tokenPaths = []string{
 	"/var/run/secrets/piggysec.com/serviceaccount/token",
 	"/var/run/secrets/kubernetes.io/serviceaccount/token",

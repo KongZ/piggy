@@ -5,7 +5,7 @@ In proxy mode, `piggy-env` authenticates to Piggy Webhooks with a service accoun
 | Version          | Token `piggy-env` sends                                      | Tokens `/secret` accepts                                     |
 | ---------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
 | 0.8.0 - 0.8.1    | Pod's default token (Kubernetes API audience)                | Kubernetes API audience                                      |
-| 0.8.2 and later 0.8.x | `piggy` audience token, falls back to the default token | `piggy` audience; Kubernetes API audience unless `PIGGY_ACCEPT_LEGACY_TOKEN=false` |
+| 0.8.3 and later 0.8.x | `piggy` audience token, falls back to the default token | `piggy` audience; Kubernetes API audience unless `PIGGY_ACCEPT_LEGACY_TOKEN=false` |
 | 0.9.x            | `piggy` audience token                                       | `piggy` audience only                                        |
 
 A `piggy` audience token is rejected by the Kubernetes API, so a leaked token cannot be used as the pod's service account.
@@ -13,12 +13,12 @@ A `piggy` audience token is rejected by the Kubernetes API, so a leaked token ca
 ## Upgrade path
 
 ```text
-< 0.8.0  ->  0.8.2+  ->  0.9.x
+< 0.8.0  ->  0.8.3+  ->  0.9.x
 ```
 
-Do not skip 0.8.x. Pods created by a webhook older than 0.8.2 have no `piggy` token and fail on 0.9.x.
+Do not skip 0.8.x. Pods created by a webhook older than 0.8.3 have no `piggy` token and fail on 0.9.x.
 
-## What 0.8.2 adds to each proxy-mode pod
+## What 0.8.3 adds to each proxy-mode pod
 
 ```yaml
 volumes:
@@ -42,7 +42,7 @@ containers:
 
 ## Steps
 
-### 1. Upgrade to 0.8.2 or later 0.8.x
+### 1. Upgrade to 0.8.3 or later 0.8.x
 
 From a version older than 0.8.0, first complete the 0.8.0 requirements in the [README](../README.md#upgrading-proxy-deployments): add `PIGGY_ALLOWED_SA` to every secret.
 
@@ -100,6 +100,6 @@ This is the 0.9.x behaviour. To undo, remove the setting.
 
 | From       | To                 | Effect                                                                                                                                         | Action                                               |
 | ---------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| 0.9.x      | 0.8.2+             | None. 0.8.2+ accepts both tokens.                                                                                                              | None                                                 |
-| 0.8.2+     | 0.8.0 - 0.8.1      | Pods created by 0.8.2+ send the `piggy` token, which the old webhook rejects. Running containers are unaffected; restarted containers fail.     | Recreate proxy-mode pods after the rollback          |
-| any        | -                  | `PIGGY_ACCEPT_LEGACY_TOKEN=false` makes pods created before 0.8.2 fail on container restart.                                                   | Remove the setting, or recreate the pods             |
+| 0.9.x      | 0.8.3+             | None. 0.8.3+ accepts both tokens.                                                                                                              | None                                                 |
+| 0.8.3+     | 0.8.0 - 0.8.1      | Pods created by 0.8.3+ send the `piggy` token, which the old webhook rejects. Running containers are unaffected; restarted containers fail.     | Recreate proxy-mode pods after the rollback          |
+| any        | -                  | `PIGGY_ACCEPT_LEGACY_TOKEN=false` makes pods created before 0.8.3 fail on container restart.                                                   | Remove the setting, or recreate the pods             |
