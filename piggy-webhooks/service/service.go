@@ -27,6 +27,7 @@ const TokenAudience = "piggy"
 const VolumeNamePiggyToken = "piggy-token"
 
 // TokenMountPath is where the piggy token is mounted; piggy-env reads TokenMountPath/token
+// #nosec G101 it is not a credential
 const TokenMountPath = "/var/run/secrets/piggysec.com/serviceaccount"
 
 // TokenExpirationSeconds is the projected token lifetime; the kubelet refreshes it before expiry
@@ -65,6 +66,7 @@ const ConfigImagePullSecret = "image-pull-secret"
 const ConfigImagePullSecretNamespace = "image-pull-secret-namespace"
 
 // EnvAllowCrossNamespaceImagePullSecret is a webhook-only setting; pods cannot override it.
+// #nosec G101 it is not a credential
 const EnvAllowCrossNamespaceImagePullSecret = "PIGGY_ALLOW_CROSS_NAMESPACE_IMAGE_PULL_SECRET"
 const ConfigImageSkipVerifyRegistry = "image-skip-verify-registry" // Default to false; not verify the registry
 const ConfigStandalone = "standalone"                              // Default to false; use piggy-webhook to read secrets instead of pod
