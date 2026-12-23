@@ -157,9 +157,9 @@ func injectParameters(references map[string]string, env *sanitizedEnv) error {
 func injectSecrets(references map[string]string, env *sanitizedEnv) error {
 	secretName := os.Getenv("PIGGY_AWS_SECRET_NAME")       // "exp/sample/test"
 	region := os.Getenv("PIGGY_AWS_REGION")                // "ap-southeast-1"
-	secretVersion := os.Getenv("PIGGY_AWS_SECRET_VERSION") // "AWS_CURRENT"
-	if secretName == "" {
-		secretVersion = "AWS_CURRENT"
+	secretVersion := os.Getenv("PIGGY_AWS_SECRET_VERSION") // "AWSCURRENT"
+	if secretVersion == "" {
+		secretVersion = "AWSCURRENT"
 	}
 
 	// secretName := "exp/sample/test"
@@ -203,6 +203,29 @@ func injectSecrets(references map[string]string, env *sanitizedEnv) error {
 	return nil
 }
 
+// requestTimeout bounds each request to piggy-webhooks, including connect and TLS handshake
+var requestTimeout = 10 * time.Second
+
+// tokenPaths lists the piggy audience token first, then the Kubernetes API token used before 0.8.3
+var tokenPaths = []string{
+	"/var/run/secrets/piggysec.com/serviceaccount/token",
+	"/var/run/secrets/kubernetes.io/serviceaccount/token",
+}
+
+// readServiceToken returns the first token found in paths
+func readServiceToken(paths []string) (string, error) {
+	for _, path := range paths {
+		b, err := os.ReadFile(filepath.Clean(path))
+		if err == nil {
+			return string(b), nil
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return "", fmt.Errorf("failed to get token %v", err)
+		}
+	}
+	return "", fmt.Errorf("failed to get token: no token found in %v", paths)
+}
+
 type GetSecretPayload struct {
 	Resources string `json:"resources"`
 	Name      string `json:"name"`
@@ -230,12 +253,10 @@ func requestSecrets(references map[string]string, env *sanitizedEnv, sig []byte)
 		}
 	}
 
-	var serviceToken string
-	b, err := os.ReadFile("/var/run/secrets/kubernetes.io/serviceaccount/token")
+	serviceToken, err := readServiceToken(tokenPaths)
 	if err != nil {
-		return fmt.Errorf("failed to get token %v", err)
+		return err
 	}
-	serviceToken = string(b)
 
 	payload := GetSecretPayload{
 		Name:      os.Getenv("PIGGY_POD_NAME"),
@@ -243,7 +264,7 @@ func requestSecrets(references map[string]string, env *sanitizedEnv, sig []byte)
 		UID:       os.Getenv("PIGGY_UID"),
 		Signature: fmt.Sprintf("%x", sig),
 	}
-	b, err = json.Marshal(payload)
+	b, err := json.Marshal(payload)
 	if err != nil {
 		return fmt.Errorf("invalid payload %v", err)
 	}
@@ -256,7 +277,7 @@ func requestSecrets(references map[string]string, env *sanitizedEnv, sig []byte)
 	tr := &http.Transport{
 		TLSClientConfig: tlsConfig,
 	}
-	client := &http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{Transport: tr, Timeout: requestTimeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	dnsResolver := os.Getenv("PIGGY_DNS_RESOLVER")
 	if _, ok := golangNetwork[dnsResolver]; ok {
 		log.Info().Msgf("Using DNS Resolver %s", dnsResolver)
@@ -337,8 +358,8 @@ func install(src, dst string) error {
 			return err
 		}
 	}
-	// #nosec G302 we need piggy-env to executable
-	if err := os.Chmod(dst, 0777); err != nil {
+	// #nosec G302 piggy-env must be executable by other container users, but writable only by the owner
+	if err := os.Chmod(dst, 0755); err != nil {
 		return err
 	}
 	return nil
@@ -426,8 +447,9 @@ func main() {
 		var err error
 		if i64, err = strconv.ParseInt(os.Getenv("PIGGY_NUMBER_OF_RETRY"), 10, 0); err != nil || i64 < 1 {
 			log.Info().Msgf("Invalid PIGGY_NUMBER_OF_RETRY value. Expecting integer > 0")
+		} else {
+			numberOfRetry = int(i64)
 		}
-		numberOfRetry = int(i64)
 	}
 
 	// start the piggy
@@ -457,6 +479,7 @@ func main() {
 				retryResults[i] = fmt.Sprintf("Retry %d/%d [error=%s]", (i + 1), numberOfRetry, e.Error())
 				time.Sleep(500 * time.Millisecond)
 			} else {
+				success = true
 				log.Info().Msg("Request secrets was successful")
 				break
 			}

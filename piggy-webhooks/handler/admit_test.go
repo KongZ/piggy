@@ -232,3 +232,13 @@ func TestAdmitHandler_Errors(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError, rr.Code)
 
 }
+
+// TestAdmitHandler_BodyTooLarge verifies oversized admission reviews are rejected.
+func TestAdmitHandler_BodyTooLarge(t *testing.T) {
+	handler := AdmitHandler(nil)
+	req, _ := http.NewRequest(http.MethodPost, "/", bytes.NewReader(make([]byte, MaxAdmitBodyBytes+1)))
+	req.Header.Set("Content-Type", JSONContentType)
+	rr := httptest.NewRecorder()
+	handler.ServeHTTP(rr, req)
+	assert.Equal(t, http.StatusRequestEntityTooLarge, rr.Code)
+}

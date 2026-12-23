@@ -17,13 +17,60 @@ import (
 type Signature map[string]string
 
 func getSecurityContext(config *service.PiggyConfig, podSecurityContext *corev1.PodSecurityContext) *corev1.SecurityContext {
+	runAsNonRoot := true
+	readOnlyRootFilesystem := true
 	sc := &corev1.SecurityContext{
 		AllowPrivilegeEscalation: &config.PiggyPspAllowPrivilegeEscalation,
+		Capabilities:             &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}},
+		ReadOnlyRootFilesystem:   &readOnlyRootFilesystem,
+		RunAsNonRoot:             &runAsNonRoot,
+		SeccompProfile:           &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault},
 	}
 	if podSecurityContext != nil && podSecurityContext.RunAsUser != nil {
 		sc.RunAsUser = podSecurityContext.RunAsUser
+		// a root pod UID would make runAsNonRoot block the init container
+		if *podSecurityContext.RunAsUser == 0 {
+			sc.RunAsNonRoot = nil
+		}
 	}
 	return sc
+}
+
+func hasVolume(pod *corev1.Pod, name string) bool {
+	for _, v := range pod.Spec.Volumes {
+		if v.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+func hasVolumeMount(container *corev1.Container, name string) bool {
+	for _, vm := range container.VolumeMounts {
+		if vm.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// piggyTokenVolume is a pod-bound token that is only valid for the piggy audience
+func piggyTokenVolume() corev1.Volume {
+	expirationSeconds := int64(service.TokenExpirationSeconds)
+	return corev1.Volume{
+		Name: service.VolumeNamePiggyToken,
+		VolumeSource: corev1.VolumeSource{
+			Projected: &corev1.ProjectedVolumeSource{
+				Sources: []corev1.VolumeProjection{{
+					ServiceAccountToken: &corev1.ServiceAccountTokenProjection{
+						Audience:          service.TokenAudience,
+						ExpirationSeconds: &expirationSeconds,
+						Path:              "token",
+					},
+				}},
+			},
+		},
+	}
 }
 
 func (m *Mutating) mutateCommand(config *service.PiggyConfig, container *corev1.Container, pod *corev1.Pod) ([]string, bool, error) {
@@ -185,6 +232,14 @@ func (m *Mutating) mutateContainer(uid string, config *service.PiggyConfig, cont
 		})
 		mutated = true
 	}
+	if !config.Standalone && !hasVolumeMount(container, service.VolumeNamePiggyToken) {
+		container.VolumeMounts = append(container.VolumeMounts, corev1.VolumeMount{
+			Name:      service.VolumeNamePiggyToken,
+			MountPath: service.TokenMountPath,
+			ReadOnly:  true,
+		})
+		mutated = true
+	}
 	log.Debug().Str("namespace", pod.Namespace).Msgf("Modifying command '%s' containers ...", container.Name)
 	var args []string
 	var err error
@@ -229,6 +284,10 @@ func (m *Mutating) MutatePod(config *service.PiggyConfig, pod *corev1.Pod) (inte
 					},
 				},
 			})
+			wasMutated = true
+		}
+		if !config.Standalone && !hasVolume(pod, service.VolumeNamePiggyToken) {
+			pod.Spec.Volumes = append(pod.Spec.Volumes, piggyTokenVolume())
 			wasMutated = true
 		}
 		log.Debug().Str("namespace", pod.Namespace).Msgf("Mutating init-containers ...")

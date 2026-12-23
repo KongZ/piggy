@@ -22,6 +22,10 @@ func TestGetSecurityContext(t *testing.T) {
 	sc := getSecurityContext(config, nil)
 	assert.False(t, *sc.AllowPrivilegeEscalation)
 	assert.Nil(t, sc.RunAsUser)
+	assert.Equal(t, []corev1.Capability{"ALL"}, sc.Capabilities.Drop)
+	assert.True(t, *sc.ReadOnlyRootFilesystem)
+	assert.True(t, *sc.RunAsNonRoot)
+	assert.Equal(t, corev1.SeccompProfileTypeRuntimeDefault, sc.SeccompProfile.Type)
 
 	// Case 2: With pod security context
 	runAsUser := int64(1000)
@@ -30,6 +34,12 @@ func TestGetSecurityContext(t *testing.T) {
 	}
 	sc = getSecurityContext(config, psc)
 	assert.Equal(t, &runAsUser, sc.RunAsUser)
+	assert.True(t, *sc.RunAsNonRoot)
+
+	// Case 3: Root pod UID does not set runAsNonRoot
+	rootUser := int64(0)
+	sc = getSecurityContext(config, &corev1.PodSecurityContext{RunAsUser: &rootUser})
+	assert.Nil(t, sc.RunAsNonRoot)
 }
 
 // TestMutateCommand ensures that the container command and arguments are correctly modified for Piggy.
@@ -177,14 +187,30 @@ func TestMutatePod_GranularIdempotency(t *testing.T) {
 	// First mutation
 	_, err := m.MutatePod(config, pod)
 	assert.NoError(t, err)
-	assert.Len(t, pod.Spec.Volumes, 1)
+	assert.Len(t, pod.Spec.Volumes, 2)
 	assert.Len(t, pod.Spec.InitContainers, 1)
 	assert.Equal(t, "install-piggy-env", pod.Spec.InitContainers[0].Name)
+	token := pod.Spec.Volumes[1]
+	assert.Equal(t, service.VolumeNamePiggyToken, token.Name)
+	assert.Equal(t, service.TokenAudience, token.Projected.Sources[0].ServiceAccountToken.Audience)
+	assert.Contains(t, pod.Spec.Containers[0].VolumeMounts, corev1.VolumeMount{Name: service.VolumeNamePiggyToken, MountPath: service.TokenMountPath, ReadOnly: true})
 
 	// Second mutation (reinvocation)
 	_, err = m.MutatePod(config, pod)
 	assert.NoError(t, err)
 	// Should not duplicate
-	assert.Len(t, pod.Spec.Volumes, 1)
+	assert.Len(t, pod.Spec.Volumes, 2)
 	assert.Len(t, pod.Spec.InitContainers, 1)
+	assert.Len(t, pod.Spec.Containers[0].VolumeMounts, 2)
+
+	// Standalone pods do not call the webhook and get no piggy token
+	standalone := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Annotations: map[string]string{}},
+		Spec:       corev1.PodSpec{Containers: []corev1.Container{{Name: "app", Command: []string{"app"}, Env: []corev1.EnvVar{{Name: "DB", Value: "piggy:db"}}}}},
+	}
+	config.Standalone = true
+	_, err = m.MutatePod(config, standalone)
+	assert.NoError(t, err)
+	assert.Len(t, standalone.Spec.Volumes, 1)
+	assert.Len(t, standalone.Spec.Containers[0].VolumeMounts, 1)
 }

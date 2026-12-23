@@ -64,7 +64,7 @@ func (m *Mutating) mergeConfig(config *service.PiggyConfig, annotations map[stri
 	config.PiggySkipVerifyTLS = service.GetStringValue(annotations, service.ConfigPiggySkipVerifyTLS, "")
 	config.PiggyAddress = service.GetStringValue(annotations, service.ConfigPiggyAddress, "")
 	config.PiggyIgnoreNoEnv = service.GetBoolValue(annotations, service.ConfigPiggyIgnoreNoEnv, false)
-	config.PiggyEnforceIntegrity = service.GetBoolValue(annotations, service.ConfigPiggyEnforceIntegrity, true)
+	config.PiggyEnforceIntegrity = service.GetEnforceIntegrity(annotations)
 	config.AWSSecretName = service.GetStringValue(annotations, service.AWSSecretName, "")
 	config.AWSSSMParameterPath = service.GetStringValue(annotations, service.AWSSSMParameterPath, "")
 	config.AWSRegion = service.GetStringValue(annotations, service.ConfigAWSRegion, "")

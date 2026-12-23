@@ -2,8 +2,8 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
 	"net/http"
 
 	"github.com/KongZ/piggy/piggy-webhooks/service"
@@ -12,20 +12,31 @@ import (
 
 type getSecretFunc func(*service.GetSecretPayload) (*service.SanitizedEnv, service.Info, error)
 
+// errCouldNotGetSecret is returned to the client; the cause is logged only.
+var errCouldNotGetSecret = errors.New("could not get secret")
+
+// secretError keeps the logged cause separate from the client message
+type secretError struct {
+	cause error
+}
+
+func (e *secretError) Error() string { return fmt.Sprintf("%s: %v", errCouldNotGetSecret, e.cause) }
+
 func doServeSecretFunc(w http.ResponseWriter, r *http.Request, secretFunc getSecretFunc) ([]byte, service.Info, error) {
 	// Step 1: Request validation. Only handle POST requests with a body and json content type.
 	if r.Method != http.MethodPost {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return nil, service.Info{}, fmt.Errorf("invalid method %s, only POST requests are allowed", r.Method)
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, MaxSecretBodyBytes)
 	if err := r.ParseForm(); err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return nil, service.Info{}, fmt.Errorf("only 'application/x-www-form-urlencoded' is supported")
 	}
 
-	body, err := io.ReadAll(r.Body)
+	body, status, err := readBody(w, r, MaxSecretBodyBytes)
 	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
+		w.WriteHeader(status)
 		return nil, service.Info{}, fmt.Errorf("could not read request body: %v", err)
 	}
 
@@ -53,12 +64,12 @@ func doServeSecretFunc(w http.ResponseWriter, r *http.Request, secretFunc getSec
 	// Serve request
 	env, info, err := secretFunc(&payload)
 	if err != nil {
-		if err == service.ErrorAuthorized {
+		if errors.Is(err, service.ErrorAuthorized) {
 			w.WriteHeader(http.StatusForbidden)
 			return nil, info, err
 		}
 		w.WriteHeader(http.StatusBadRequest)
-		return nil, info, fmt.Errorf("could not get secret: %v", err)
+		return nil, info, &secretError{cause: err}
 	}
 
 	// Return the secrets with a response as JSON.
@@ -87,7 +98,12 @@ func SecretHandler(secret getSecretFunc) http.Handler {
 			_, writeErr = w.Write(bytes)
 		} else {
 			log.Error().Str("namespace", info.Namespace).Str("pod_name", info.Name).Str("service_account", info.ServiceAccount).Str("secret_name", info.SecretName).Msgf("Request from [sa=%s], [pod=%s] was error: %v", info.ServiceAccount, info.Name, err)
-			_, writeErr = w.Write([]byte(err.Error()))
+			clientErr := err
+			var secretErr *secretError
+			if errors.As(err, &secretErr) {
+				clientErr = errCouldNotGetSecret
+			}
+			_, writeErr = w.Write([]byte(clientErr.Error()))
 		}
 		if writeErr != nil {
 			log.Error().Msgf("Could not write response: %v", writeErr)

@@ -100,6 +100,7 @@ func TestSecretHandler_Errors(t *testing.T) {
 	rr = httptest.NewRecorder()
 	handler.ServeHTTP(rr, req)
 	assert.Equal(t, http.StatusForbidden, rr.Code)
+	assert.Equal(t, service.ErrorAuthorized.Error(), rr.Body.String())
 
 	// Case 5: Generic Error
 	secretFuncError := func(payload *service.GetSecretPayload) (*service.SanitizedEnv, service.Info, error) {
@@ -112,6 +113,7 @@ func TestSecretHandler_Errors(t *testing.T) {
 	rr = httptest.NewRecorder()
 	handler.ServeHTTP(rr, req)
 	assert.Equal(t, http.StatusBadRequest, rr.Code)
+	assert.Equal(t, "could not get secret", rr.Body.String())
 
 	// Case 6: Empty Name
 	handler = SecretHandler(nil)
@@ -121,4 +123,15 @@ func TestSecretHandler_Errors(t *testing.T) {
 	rr = httptest.NewRecorder()
 	handler.ServeHTTP(rr, req)
 	assert.Equal(t, http.StatusBadRequest, rr.Code)
+}
+
+// TestSecretHandler_BodyTooLarge verifies oversized bodies are rejected before parsing.
+func TestSecretHandler_BodyTooLarge(t *testing.T) {
+	handler := SecretHandler(nil)
+	req, _ := http.NewRequest(http.MethodPost, "/", bytes.NewReader(make([]byte, MaxSecretBodyBytes+1)))
+	req.Header.Set("Content-Type", JSONContentType)
+	req.Header.Set("X-Token", "valid-token")
+	rr := httptest.NewRecorder()
+	handler.ServeHTTP(rr, req)
+	assert.Equal(t, http.StatusRequestEntityTooLarge, rr.Code)
 }

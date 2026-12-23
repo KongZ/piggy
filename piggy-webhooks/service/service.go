@@ -19,6 +19,22 @@ var (
 )
 
 const VolumeNamePiggy = "piggy-env"
+
+// TokenAudience is the audience of the projected token piggy-env sends to the webhook
+const TokenAudience = "piggy"
+
+// VolumeNamePiggyToken is the projected service account token volume
+const VolumeNamePiggyToken = "piggy-token"
+
+// TokenMountPath is where the piggy token is mounted; piggy-env reads TokenMountPath/token
+// #nosec G101 it is not a credential
+const TokenMountPath = "/var/run/secrets/piggysec.com/serviceaccount"
+
+// TokenExpirationSeconds is the projected token lifetime; the kubelet refreshes it before expiry
+const TokenExpirationSeconds = 600
+
+// EnvAcceptLegacyToken lets /secret accept Kubernetes API audience tokens from piggy-env older than 0.8.3
+const EnvAcceptLegacyToken = "PIGGY_ACCEPT_LEGACY_TOKEN"
 const PrefixPiggy = "piggy:"
 
 const Namespace = "piggysec.com/"
@@ -48,6 +64,10 @@ const ConfigImagePullSecret = "image-pull-secret"
 // ConfigImagePullSecretNamespace Container image pull secret namespace
 // #nosec G101 it is not a credential
 const ConfigImagePullSecretNamespace = "image-pull-secret-namespace"
+
+// EnvAllowCrossNamespaceImagePullSecret is a webhook-only setting; pods cannot override it.
+// #nosec G101 it is not a credential
+const EnvAllowCrossNamespaceImagePullSecret = "PIGGY_ALLOW_CROSS_NAMESPACE_IMAGE_PULL_SECRET"
 const ConfigImageSkipVerifyRegistry = "image-skip-verify-registry" // Default to false; not verify the registry
 const ConfigStandalone = "standalone"                              // Default to false; use piggy-webhook to read secrets instead of pod
 const ConfigPiggyDNSResolver = "piggy-dns-resolver"                // Default to ""; Set Golang DNS resolver such as `tcp`, `udp`. See https://pkg.go.dev/net
@@ -70,7 +90,7 @@ type PiggyConfig struct {
 	PiggySkipVerifyTLS               string            `json:"piggySkipVerifyTLS"`
 	PiggyUID                         string            `json:"piggyUID"`
 	PiggyIgnoreNoEnv                 bool              `json:"piggyIgnoreNoEnv"`
-	PiggyEnforceIntegrity            bool              `json:"piggyEnforceIntegrity"`
+	PiggyEnforceIntegrity            IntegrityMode     `json:"piggyEnforceIntegrity"`
 	AWSSecretName                    string            `json:"awsSecretName"`
 	AWSRegion                        string            `json:"awsRegion"`
 	AWSSSMParameterPath              string            `json:"awsSSMParameterPath"`
@@ -160,6 +180,46 @@ func GetBoolValue(annotations map[string]string, name string, defaultValue bool)
 	}
 	envName := strings.ToUpper(strings.ReplaceAll(name, "-", "_"))
 	return GetEnvBool(envName, defaultValue)
+}
+
+// IntegrityMode is the piggy-enforce-integrity level; higher values are stricter
+type IntegrityMode int
+
+const (
+	IntegrityOff       IntegrityMode = iota // "false"
+	IntegritySignature                      // "true": the command must match the signature
+	IntegrityStrict                         // "strict": signature, and only while the container is starting
+)
+
+func parseIntegrityMode(value string) (IntegrityMode, bool) {
+	if strings.EqualFold(value, "strict") {
+		return IntegrityStrict, true
+	}
+	enforce, err := strconv.ParseBool(value)
+	if err != nil {
+		return IntegrityOff, false
+	}
+	if enforce {
+		return IntegritySignature, true
+	}
+	return IntegrityOff, true
+}
+
+// GetEnforceIntegrity uses the webhook PIGGY_ENFORCE_INTEGRITY as the minimum mode; pods may choose a stricter one.
+// When the webhook value is unset, pods choose freely and default to "true".
+func GetEnforceIntegrity(annotations map[string]string) IntegrityMode {
+	minimum, mode := IntegrityOff, IntegritySignature
+	if serverValue := os.Getenv("PIGGY_ENFORCE_INTEGRITY"); serverValue != "" {
+		serverMode, ok := parseIntegrityMode(serverValue)
+		if !ok {
+			serverMode = IntegritySignature
+		}
+		minimum, mode = serverMode, serverMode
+	}
+	if podMode, ok := parseIntegrityMode(annotations[Namespace+ConfigPiggyEnforceIntegrity]); ok {
+		mode = podMode
+	}
+	return max(mode, minimum)
 }
 
 // GetIntValue get a int value from annotation map

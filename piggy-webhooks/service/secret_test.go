@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
@@ -328,6 +329,40 @@ func TestInjectParameters_Success(t *testing.T) {
 	assert.Equal(t, "localhost", (*env)["DB_HOST"])
 }
 
+// TestInjectParameters_NestedAllowlistIgnored verifies only the first-level PIGGY_ALLOWED_SA is trusted.
+func TestInjectParameters_NestedAllowlistIgnored(t *testing.T) {
+	param := func(name, value string) types.Parameter { return types.Parameter{Name: &name, Value: &value} }
+	newSvc := func(params ...types.Parameter) *Service {
+		mockSSM := &MockSSMClient{
+			GetParametersByPathFunc: func(ctx context.Context, in *ssm.GetParametersByPathInput, optFns ...func(*ssm.Options)) (*ssm.GetParametersByPathOutput, error) {
+				return &ssm.GetParametersByPathOutput{Parameters: params}, nil
+			},
+		}
+		return &Service{context: context.Background(), awsFactory: &MockAWSClientFactory{
+			GetSSMClientFunc: func(ctx context.Context, region string) (SSMClient, error) { return mockSSM, nil },
+		}}
+	}
+	config := &PiggyConfig{AWSSSMParameterPath: "/apps", PodServiceAccountName: "team-b:sa", PiggyEnforceServiceAccount: true}
+
+	// Nested allowlist alone does not grant access to the parent path
+	svc := newSvc(
+		param("/apps/team-a/DB_PASS", "a-secret"),
+		param("/apps/team-b/PIGGY_ALLOWED_SA", "team-b:sa"),
+	)
+	assert.ErrorIs(t, svc.injectParameters(config, &SanitizedEnv{}), ErrorAuthorized)
+
+	// First-level allowlist grants nested values
+	config.AWSSSMParameterPath = "/apps/"
+	svc = newSvc(
+		param("/apps/PIGGY_ALLOWED_SA", "team-b:sa"),
+		param("/apps/team-a/PIGGY_ALLOWED_SA", "team-a:sa"),
+		param("/apps/nested/DB_PASS", "b-secret"),
+	)
+	env := &SanitizedEnv{}
+	assert.NoError(t, svc.injectParameters(config, env))
+	assert.Equal(t, "b-secret", (*env)["DB_PASS"])
+}
+
 func TestRejectTokenFromPreviousPod(t *testing.T) {
 	pod := newPod("default", "test-pod", "test-sa", nil)
 	pod.UID = "replacement-uid"
@@ -386,4 +421,58 @@ func TestGetSecretEnforcementIsServerControlled(t *testing.T) {
 			assert.NoError(t, err)
 		}
 	}
+}
+
+// mockAudienceTokenReview authenticates only when the review audiences match the token audience (nil = Kubernetes API)
+func mockAudienceTokenReview(client *fake.Clientset, username string, tokenAudience []string) *[][]string {
+	var calls [][]string
+	client.PrependReactor("create", "tokenreviews", func(action k8stesting.Action) (bool, runtime.Object, error) {
+		spec := action.(k8stesting.CreateAction).GetObject().(*authv1.TokenReview).Spec
+		calls = append(calls, spec.Audiences)
+		status := authv1.TokenReviewStatus{}
+		if slices.Equal(spec.Audiences, tokenAudience) {
+			status = authv1.TokenReviewStatus{
+				Authenticated: true,
+				Audiences:     spec.Audiences,
+				User: authv1.UserInfo{
+					Username: username,
+					Extra:    map[string]authv1.ExtraValue{"authentication.kubernetes.io/pod-name": {"test-pod"}, "authentication.kubernetes.io/pod-uid": {"pod-uid"}},
+				},
+			}
+		}
+		return true, &authv1.TokenReview{Status: status}, nil
+	})
+	return &calls
+}
+
+// TestGetSecret_TokenAudience covers piggy tokens and the legacy token switch.
+func TestGetSecret_TokenAudience(t *testing.T) {
+	annotations := map[string]string{Namespace + ConfigPiggyUID: `{"uid":"sig"}`}
+	payload := func() *GetSecretPayload {
+		return &GetSecretPayload{Name: "test-pod", UID: "uid", Signature: "sig", Token: "token"}
+	}
+
+	// piggy token: one review, past authentication even with legacy tokens disabled
+	t.Setenv(EnvAcceptLegacyToken, "false")
+	_, client, svc := setupTest(newPod("default", "test-pod", "test-sa", annotations))
+	calls := mockAudienceTokenReview(client, "system:serviceaccount:default:test-sa", []string{TokenAudience})
+	svc.awsFactory = &MockAWSClientFactory{}
+	_, info, _ := svc.GetSecret(payload())
+	assert.Equal(t, [][]string{{TokenAudience}}, *calls)
+	assert.Equal(t, "default:test-sa", info.ServiceAccount)
+
+	// legacy token rejected when disabled
+	_, client, svc = setupTest(newPod("default", "test-pod", "test-sa", annotations))
+	mockAudienceTokenReview(client, "system:serviceaccount:default:test-sa", nil)
+	_, _, err := svc.GetSecret(payload())
+	assert.EqualError(t, err, "token is not authenticated")
+
+	// legacy token accepted by default
+	t.Setenv(EnvAcceptLegacyToken, "")
+	_, client, svc = setupTest(newPod("default", "test-pod", "test-sa", annotations))
+	calls = mockAudienceTokenReview(client, "system:serviceaccount:default:test-sa", nil)
+	svc.awsFactory = &MockAWSClientFactory{}
+	_, info, _ = svc.GetSecret(payload())
+	assert.Equal(t, [][]string{{TokenAudience}, nil}, *calls)
+	assert.Equal(t, "default:test-sa", info.ServiceAccount)
 }

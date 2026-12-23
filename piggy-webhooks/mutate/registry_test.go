@@ -97,3 +97,16 @@ func TestGetImageConfig_Fetch(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, expectedConfig, result)
 }
+
+// TestGetImageConfig_CrossNamespaceDisabled verifies the webhook setting keeps pull secrets in the pod namespace.
+func TestGetImageConfig_CrossNamespaceDisabled(t *testing.T) {
+	t.Setenv(service.EnvAllowCrossNamespaceImagePullSecret, "false")
+	config := &service.PiggyConfig{ImagePullSecretNamespace: "piggy-ns"}
+	r := NewRegistry(config)
+	r.imageFetcher = func(ctx context.Context, config *service.PiggyConfig, container containerInfo) (*v1.Config, error) {
+		assert.Equal(t, "default", container.Namespace)
+		return &v1.Config{}, nil
+	}
+	_, err := r.GetImageConfig(context.Background(), config, "default", corev1.Container{Image: "secret-image:v1"}, corev1.PodSpec{})
+	assert.NoError(t, err)
+}
