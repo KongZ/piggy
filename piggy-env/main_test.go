@@ -1,6 +1,13 @@
 package main
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/json"
+	"encoding/pem"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -109,4 +116,135 @@ func TestRequestSecretsTimeout(t *testing.T) {
 	err := requestSecrets(nil, &sanitizedEnv{}, nil)
 	assert.ErrorContains(t, err, "Client.Timeout")
 	assert.Less(t, time.Since(start), 5*time.Second)
+}
+
+// proxyTest points piggy-env at server with a piggy token.
+func proxyTest(t *testing.T, server *httptest.Server) {
+	t.Helper()
+	token := filepath.Join(t.TempDir(), "token")
+	assert.NoError(t, os.WriteFile(token, []byte("piggy-token"), 0600))
+	oldPaths := tokenPaths
+	t.Cleanup(func() { tokenPaths = oldPaths })
+	tokenPaths = []string{token}
+	t.Setenv("PIGGY_ADDRESS", server.URL)
+	t.Setenv("PIGGY_POD_NAME", "test-pod")
+	t.Setenv("PIGGY_UID", "uid")
+}
+
+// TestRequestSecrets verifies the request sent to the proxy and how the response is injected.
+func TestRequestSecrets(t *testing.T) {
+	var got GetSecretPayload
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, http.MethodPost, r.Method)
+		assert.Equal(t, "/secret", r.URL.Path)
+		assert.Equal(t, "piggy-token", r.Header.Get("X-Token"))
+		assert.Equal(t, "application/json", r.Header.Get("Content-Type"))
+		assert.NoError(t, json.NewDecoder(r.Body).Decode(&got))
+		_, _ = w.Write([]byte(`{"DB_PASS":"secret","PIGGY_ALLOWED_SA":"default:sa"}`))
+	}))
+	defer server.Close()
+	proxyTest(t, server)
+
+	env := &sanitizedEnv{}
+	refs := map[string]string{"DB_PASS": "piggy:DB_PASS", "PLAIN": "value", "MISSING": "piggy:MISSING"}
+	assert.NoError(t, requestSecrets(refs, env, []byte{0xab, 0xcd}))
+	assert.Equal(t, GetSecretPayload{Name: "test-pod", Resources: "pods", UID: "uid", Signature: "abcd"}, got)
+	assert.ElementsMatch(t, []string{"DB_PASS=secret", "PLAIN=value", "MISSING=piggy:MISSING"}, env.Env)
+}
+
+// TestRequestSecretsErrors verifies proxy errors, redirects and invalid responses are not injected.
+func TestRequestSecretsErrors(t *testing.T) {
+	redirected := false
+	target := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		redirected = true
+		_, _ = w.Write([]byte(`{"DB_PASS":"secret"}`))
+	}))
+	defer target.Close()
+
+	tests := []struct {
+		name     string
+		handler  http.HandlerFunc
+		expected string
+	}{
+		{"forbidden", func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte("decision not allowed"))
+		}, "decision not allowed"},
+		{"redirect", func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, target.URL+"/secret", http.StatusTemporaryRedirect)
+		}, "error while requesting secret"},
+		{"invalid json", func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte("not json"))
+		}, "error while translating secret"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewTLSServer(tt.handler)
+			defer server.Close()
+			proxyTest(t, server)
+			env := &sanitizedEnv{}
+			assert.ErrorContains(t, requestSecrets(map[string]string{"DB_PASS": "piggy:DB_PASS"}, env, nil), tt.expected)
+			assert.Empty(t, env.Env)
+		})
+	}
+	assert.False(t, redirected, "redirect must not be followed")
+}
+
+// TestRequestSecretsVerifyTLS verifies PIGGY_SKIP_VERIFY_TLS=false checks the proxy against PIGGY_CA_CERT.
+func TestRequestSecretsVerifyTLS(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer server.Close()
+	proxyTest(t, server)
+	t.Setenv("PIGGY_SKIP_VERIFY_TLS", "false")
+
+	assert.ErrorContains(t, requestSecrets(nil, &sanitizedEnv{}, nil), "certificate")
+
+	ca := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
+	t.Setenv("PIGGY_CA_CERT", string(ca))
+	assert.NoError(t, requestSecrets(nil, &sanitizedEnv{}, nil))
+}
+
+// TestRequestSecretsDNSResolver verifies PIGGY_DNS_RESOLVER connections still verify the proxy certificate.
+func TestRequestSecretsDNSResolver(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"DB_PASS":"secret"}`))
+	}))
+	defer server.Close()
+	proxyTest(t, server)
+	t.Setenv("PIGGY_DNS_RESOLVER", "tcp")
+
+	env := &sanitizedEnv{}
+	assert.NoError(t, requestSecrets(map[string]string{"DB_PASS": "piggy:DB_PASS"}, env, nil))
+	assert.Equal(t, []string{"DB_PASS=secret"}, env.Env)
+
+	t.Setenv("PIGGY_SKIP_VERIFY_TLS", "false")
+	t.Setenv("PIGGY_CA_CERT", string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: selfSignedCert(t)})))
+	assert.ErrorContains(t, requestSecrets(nil, &sanitizedEnv{}, nil), "certificate")
+
+	t.Setenv("PIGGY_CA_CERT", string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})))
+	assert.NoError(t, requestSecrets(nil, &sanitizedEnv{}, nil))
+}
+
+// selfSignedCert returns a DER certificate unrelated to the httptest certificate.
+func selfSignedCert(t *testing.T) []byte {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	assert.NoError(t, err)
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), NotAfter: time.Now().Add(time.Hour), IsCA: true, BasicConstraintsValid: true}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	assert.NoError(t, err)
+	return der
+}
+
+// TestRequestSecretsNoToken verifies no request is sent without a service account token.
+func TestRequestSecretsNoToken(t *testing.T) {
+	called := false
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { called = true }))
+	defer server.Close()
+	proxyTest(t, server)
+	tokenPaths = []string{filepath.Join(t.TempDir(), "missing")}
+	assert.ErrorContains(t, requestSecrets(nil, &sanitizedEnv{}, nil), "no token found")
+	assert.False(t, called)
 }
