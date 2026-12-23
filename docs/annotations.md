@@ -6,39 +6,39 @@ You can add annotations to Kubernetes Pod objects to customize Piggy's behavior.
 
 The Notes column shows how the matching webhook environment variable (the annotation name in upper case with `_`, e.g. `PIGGY_ENFORCE_INTEGRITY`) affects the annotation:
 
-| Notes                         | Meaning                                                                                          |
-| ----------------------------- | ------------------------------------------------------------------------------------------------ |
-| (empty)                       | The webhook value is the default. The annotation overrides it.                                    |
-| `inherited`                   | The webhook value applies to every pod. The annotation is ignored.                               |
-| `inherited, stricter allowed` | The webhook value is the minimum. A pod can choose a stricter value, not a weaker one.           |
+| Notes                         | Meaning                                                                                |
+| ----------------------------- | -------------------------------------------------------------------------------------- |
+| (empty)                       | The webhook value is the default. The annotation overrides it.                         |
+| `inherited`                   | The webhook value applies to every pod. The annotation is ignored.                     |
+| `inherited, stricter allowed` | The webhook value is the minimum. A pod can choose a stricter value, not a weaker one. |
 
-| Name                                                                                       | Type    | Default     | Location | Notes |
-| ------------------------------------------------------------------------------------------ | ------- | ----------- | -------- | ----- |
-| [piggysec.com/aws-secret-name](#aws-secret-name)                                           | string  |             | Pods     |       |
-| [piggysec.com/aws-region](#aws-region)                                                     | string  |             | Pods     |       |
-| [piggysec.com/aws-secret-version](#aws-secret-version)                                     | string  | AWS_CURRENT | Pods     |       |
-| [piggysec.com/piggy-env-image](#piggy-env-image)                                           | string  |             | Pods     |       |
-| [piggysec.com/piggy-env-image-pull-policy](#piggy-env-image-pull-policy)                   | string  |             | Pods     |       |
-| [piggysec.com/piggy-env-resource-cpu-request](#piggy-env-resource-cpu-request)             | string  |             | Pods     |       |
-| [piggysec.com/piggy-env-resource-memory-request](#piggy-env-resource-memory-request)       | string  |             | Pods     |       |
-| [piggysec.com/piggy-env-resource-cpu-limit](#piggy-env-resource-cpu-limit)                 | string  |             | Pods     |       |
-| [piggysec.com/piggy-env-resource-memory-limit](#piggy-env-resource-memory-limit)           | string  |             | Pods     |       |
-| [piggysec.com/piggy-psp-allow-privilege-escalation](#piggy-psp-allow-privilege-escalation) | boolean | false       | Pods     |       |
-| [piggysec.com/piggy-skip-verify-tls](#piggy-skip-verify-tls)                               | boolean | true        | Pods     |       |
-| [piggysec.com/piggy-address](#piggy-address)                                               | string  |             | Pods     |       |
-| [piggysec.com/piggy-ignore-no-env](#piggy-ignore-no-env)                                   | boolean | false       | Pods     |       |
+| Name                                                                                       | Type    | Default     | Location | Notes                         |
+| ------------------------------------------------------------------------------------------ | ------- | ----------- | -------- | ----------------------------- |
+| [piggysec.com/aws-secret-name](#aws-secret-name)                                           | string  |             | Pods     |                               |
+| [piggysec.com/aws-region](#aws-region)                                                     | string  |             | Pods     |                               |
+| [piggysec.com/aws-secret-version](#aws-secret-version)                                     | string  | AWS_CURRENT | Pods     |                               |
+| [piggysec.com/piggy-env-image](#piggy-env-image)                                           | string  |             | Pods     |                               |
+| [piggysec.com/piggy-env-image-pull-policy](#piggy-env-image-pull-policy)                   | string  |             | Pods     |                               |
+| [piggysec.com/piggy-env-resource-cpu-request](#piggy-env-resource-cpu-request)             | string  |             | Pods     |                               |
+| [piggysec.com/piggy-env-resource-memory-request](#piggy-env-resource-memory-request)       | string  |             | Pods     |                               |
+| [piggysec.com/piggy-env-resource-cpu-limit](#piggy-env-resource-cpu-limit)                 | string  |             | Pods     |                               |
+| [piggysec.com/piggy-env-resource-memory-limit](#piggy-env-resource-memory-limit)           | string  |             | Pods     |                               |
+| [piggysec.com/piggy-psp-allow-privilege-escalation](#piggy-psp-allow-privilege-escalation) | boolean | false       | Pods     |                               |
+| [piggysec.com/piggy-skip-verify-tls](#piggy-skip-verify-tls)                               | boolean | true        | Pods     |                               |
+| [piggysec.com/piggy-address](#piggy-address)                                               | string  |             | Pods     |                               |
+| [piggysec.com/piggy-ignore-no-env](#piggy-ignore-no-env)                                   | boolean | false       | Pods     |                               |
 | [piggysec.com/piggy-enforce-integrity](#piggy-enforce-integrity)                           | string  | true        | Pods     | `inherited, stricter allowed` |
 | [piggysec.com/piggy-enforce-service-account](#piggy-enforce-service-account)               | boolean | true        | Pods     | `inherited, stricter allowed` |
-| [piggysec.com/debug](#debug)                                                               | boolean | false       | Pods     |       |
-| [piggysec.com/standalone](#standalone)                                                     | boolean | false       | Pods     |       |
-| [piggysec.com/image-pull-secret](#image-pull-secret)                                       | string  |             | Pods     |       |
-| [piggysec.com/image-pull-secret-namespace](#image-pull-secret-namespace)                   | string  |             | Pods     |       |
-| [piggysec.com/image-skip-verify-registry](#image-skip-verify-registry)                     | boolean | false       | Pods     |       |
-| [piggysec.com/piggy-default-secret-name-prefix](#piggy-default-secret-name-prefix)         | string  |             | Pods     |       |
-| [piggysec.com/piggy-default-secret-name-suffix](#piggy-default-secret-name-suffix)         | string  |             | Pods     |       |
-| [piggysec.com/piggy-dns-resolver](#piggy-dns-resolver)                                     | string  |             | Pods     |       |
-| [piggysec.com/piggy-initial-delay](#piggy-initial-delay)                                   | string  |             | Pods     |       |
-| [piggysec.com/piggy-number-of-retry](#piggy-number-of-retry)                               | int     | 0           | Pods     |       |
+| [piggysec.com/debug](#debug)                                                               | boolean | false       | Pods     |                               |
+| [piggysec.com/standalone](#standalone)                                                     | boolean | false       | Pods     |                               |
+| [piggysec.com/image-pull-secret](#image-pull-secret)                                       | string  |             | Pods     |                               |
+| [piggysec.com/image-pull-secret-namespace](#image-pull-secret-namespace)                   | string  |             | Pods     |                               |
+| [piggysec.com/image-skip-verify-registry](#image-skip-verify-registry)                     | boolean | false       | Pods     |                               |
+| [piggysec.com/piggy-default-secret-name-prefix](#piggy-default-secret-name-prefix)         | string  |             | Pods     |                               |
+| [piggysec.com/piggy-default-secret-name-suffix](#piggy-default-secret-name-suffix)         | string  |             | Pods     |                               |
+| [piggysec.com/piggy-dns-resolver](#piggy-dns-resolver)                                     | string  |             | Pods     |                               |
+| [piggysec.com/piggy-initial-delay](#piggy-initial-delay)                                   | string  |             | Pods     |                               |
+| [piggysec.com/piggy-number-of-retry](#piggy-number-of-retry)                               | int     | 0           | Pods     |                               |
 
 ## AWS Secret Manager
 
@@ -60,11 +60,11 @@ The Notes column shows how the matching webhook environment variable (the annota
   - <a name="piggy-ignore-no-env">`piggysec.com/piggy-ignore-no-env`</a> does not terminate the container if no variables are found in Secrets Manager. Defaults to `false`. Setting this value to `false` (the default) is recommended for most applications; the container will not start if required environment variables are missing.
   - <a name="piggy-enforce-integrity">`piggysec.com/piggy-enforce-integrity`</a> controls which `piggy-env` requests receive secrets. Defaults to `true`.
 
-    | Value    | Mode                                                                                                                  |
-    | -------- | --------------------------------------------------------------------------------------------------------------------- |
-    | `false`  | Any `piggy-env` command in the pod. Weakest.                                                                          |
-    | `true`   | Only the container command recorded at admission (SHA-256 signature).                                                 |
-    | `strict` | `true`, and only while the container is starting. Strictest.                                                          |
+    | Value    | Mode                                                                  |
+    | -------- | --------------------------------------------------------------------- |
+    | `false`  | Any `piggy-env` command in the pod. Weakest.                          |
+    | `true`   | Only the container command recorded at admission (SHA-256 signature). |
+    | `strict` | `true`, and only while the container is starting. Strictest.          |
 
     - Webhook `PIGGY_ENFORCE_INTEGRITY` is the minimum mode. A pod can choose a stricter mode but not a weaker one. When it is unset, each pod chooses and the default is `true`. An unrecognised webhook value counts as `true`.
     - `strict` startup window: `PIGGY_INITIAL_DELAY` + `PIGGY_NUMBER_OF_RETRY` × 10.5s + 30s, from the container's start time in the pod status. With no delay and 1 retry, 40.5s. After that, running `/piggy/piggy-env` in the container is refused.

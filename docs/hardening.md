@@ -2,13 +2,13 @@
 
 Recommended settings for running Piggy in a shared cluster.
 
-- [Webhook settings](#webhook-settings)
-- [Secret contents](#secret-contents)
-- [IAM policy](#iam-policy)
-- [Kubernetes RBAC](#kubernetes-rbac)
-- [Restricting pod annotations](#restricting-pod-annotations)
-- [Proxy TLS verification](#proxy-tls-verification)
-- [Known limitations](#known-limitations)
+  - [Webhook settings](#webhook-settings)
+  - [Secret contents](#secret-contents)
+  - [IAM policy](#iam-policy)
+  - [Kubernetes RBAC](#kubernetes-rbac)
+  - [Restricting pod annotations](#restricting-pod-annotations)
+  - [Proxy TLS verification](#proxy-tls-verification)
+  - [Known limitations](#known-limitations)
 
 ## Webhook settings
 
@@ -33,22 +33,22 @@ env:
   PIGGY_DEFAULT_SECRET_NAME_PREFIX: "piggy/" # matches the IAM policy below
 ```
 
-| Setting                                         | Recommended | Effect                                                                     |
-| ----------------------------------------------- | ----------- | -------------------------------------------------------------------------- |
-| `PIGGY_ENFORCE_SERVICE_ACCOUNT`                 | `true`      | Secrets without `PIGGY_ALLOWED_SA` are refused. Pods cannot turn this off. |
-| `PIGGY_ALLOW_CROSS_NAMESPACE_IMAGE_PULL_SECRET` | `false`     | Ignores `image-pull-secret-namespace` when it names another namespace.     |
-| `PIGGY_ENFORCE_INTEGRITY`                       | `strict`    | Secrets only for the admitted command, only while the container starts. Use `true` if workloads run `piggy-env` later, e.g. through `kubectl exec`. |
-| `PIGGY_ACCEPT_LEGACY_TOKEN`                     | `false`     | Only `piggy` audience tokens are accepted. See [Upgrading to the piggy token](upgrade-piggy-token.md). |
-| `PIGGY_SKIP_VERIFY_TLS`                         | `false`     | Default for injected pods; pods can still override by annotation.         |
-| `PIGGY_DEFAULT_SECRET_NAME_PREFIX`              | e.g. `piggy/` | Default secret name becomes `piggy/<namespace>/<service-account>`.      |
+| Setting                                         | Recommended   | Effect                                                                                                                                              |
+| ----------------------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PIGGY_ENFORCE_SERVICE_ACCOUNT`                 | `true`        | Secrets without `PIGGY_ALLOWED_SA` are refused. Pods cannot turn this off.                                                                          |
+| `PIGGY_ALLOW_CROSS_NAMESPACE_IMAGE_PULL_SECRET` | `false`       | Ignores `image-pull-secret-namespace` when it names another namespace.                                                                              |
+| `PIGGY_ENFORCE_INTEGRITY`                       | `strict`      | Secrets only for the admitted command, only while the container starts. Use `true` if workloads run `piggy-env` later, e.g. through `kubectl exec`. |
+| `PIGGY_ACCEPT_LEGACY_TOKEN`                     | `false`       | Only `piggy` audience tokens are accepted. See [Upgrading to the piggy token](upgrade-piggy-token.md).                                              |
+| `PIGGY_SKIP_VERIFY_TLS`                         | `false`       | Default for injected pods; pods can still override by annotation.                                                                                   |
+| `PIGGY_DEFAULT_SECRET_NAME_PREFIX`              | e.g. `piggy/` | Default secret name becomes `piggy/<namespace>/<service-account>`.                                                                                  |
 
 Use proxy mode. Do not use `piggysec.com/standalone: "true"`: it gives the workload's own IAM role direct access to Secrets Manager or SSM.
 
 ## Secret contents
 
-- Add `PIGGY_ALLOWED_SA` to every Secrets Manager secret and SSM path, as a comma-separated list of `<namespace>:<service-account>`.
-- Give each workload its own service account. Every pod using that service account can read the secret.
-- SSM: only `<path>/PIGGY_ALLOWED_SA` is used as the allowlist. `PIGGY_ALLOWED_SA` parameters in nested paths are ignored, and the first-level allowlist grants every nested parameter.
+  - Add `PIGGY_ALLOWED_SA` to every Secrets Manager secret and SSM path, as a comma-separated list of `<namespace>:<service-account>`.
+  - Give each workload its own service account. Every pod using that service account can read the secret.
+  - SSM: only `<path>/PIGGY_ALLOWED_SA` is used as the allowlist. `PIGGY_ALLOWED_SA` parameters in nested paths are ignored, and the first-level allowlist grants every nested parameter.
 
 ```json
 {
@@ -145,13 +145,13 @@ Private ECR images (only needed for containers without `command`):
 
 What each permission is used for:
 
-| Permission                  | Used for                                                                                     |
-| --------------------------- | -------------------------------------------------------------------------------------------- |
-| `tokenreviews` create       | Authenticating `/secret` callers. Cluster-scoped.                                            |
-| `pods` get                  | Matching the caller to its pod and reading its annotations.                                  |
-| `secrets` get               | `piggy:` values in `secretKeyRef` / `envFrom.secretRef`; image pull secrets.                 |
-| `configmaps` get            | `piggy:` values in `configMapKeyRef` / `envFrom.configMapRef`.                               |
-| `serviceaccounts` get       | Image pull secrets attached to the pod's service account (containers without `command`).    |
+| Permission            | Used for                                                                                 |
+| --------------------- | ---------------------------------------------------------------------------------------- |
+| `tokenreviews` create | Authenticating `/secret` callers. Cluster-scoped.                                        |
+| `pods` get            | Matching the caller to its pod and reading its annotations.                              |
+| `secrets` get         | `piggy:` values in `secretKeyRef` / `envFrom.secretRef`; image pull secrets.             |
+| `configmaps` get      | `piggy:` values in `configMapKeyRef` / `envFrom.configMapRef`.                           |
+| `serviceaccounts` get | Image pull secrets attached to the pod's service account (containers without `command`). |
 
 The chart binds all of these cluster-wide. To limit namespaced permissions to the namespaces that use Piggy, set `serviceAccount.create: false` and manage RBAC yourself:
 
@@ -274,8 +274,8 @@ spec:
   validationActions: ["Audit"] # change to ["Deny"] once audit logs show no violations
 ```
 
-- Pods are created by controllers, so `Warn` messages are not shown to users. Start with `Audit` and check the API server audit log.
-- Exclude namespaces that legitimately need an exception with `matchResources.namespaceSelector` on the binding.
+  - Pods are created by controllers, so `Warn` messages are not shown to users. Start with `Audit` and check the API server audit log.
+  - Exclude namespaces that legitimately need an exception with `matchResources.namespaceSelector` on the binding.
 
 ## Proxy TLS verification
 
@@ -298,7 +298,7 @@ Without `PIGGY_CA_CERT`, `piggy-env` uses the system roots in its image.
 
 ## Known limitations
 
-- **Token audience**: while `PIGGY_ACCEPT_LEGACY_TOKEN` is `true`, pods created before 0.8.3 send their default service account token, which is valid for the Kubernetes API. Whoever terminates the proxy TLS connection can use it as that service account. The `piggy` audience token is rejected by the Kubernetes API.
-- **`/mutate` is reachable by any pod**: `/mutate` and `/secret` share one listener, and EKS does not let the API server present a client certificate. Set `PIGGY_ALLOW_CROSS_NAMESPACE_IMAGE_PULL_SECRET=false`; the remaining exposure is learning whether a Secret or ConfigMap name exists.
-- **Command integrity**: the signature is a SHA-256 of the container command, stored in the `piggysec.com/piggy-uid` annotation. Code in the pod can rebuild the request. With `true`, it can do so at any time; with `strict`, only during the container's startup window.
-- **Secrets in the process environment**: resolved secrets are environment variables of the application process. Any code execution in the container can read them from `/proc/<pid>/environ`.
+  - **Token audience**: while `PIGGY_ACCEPT_LEGACY_TOKEN` is `true`, pods created before 0.8.3 send their default service account token, which is valid for the Kubernetes API. Whoever terminates the proxy TLS connection can use it as that service account. The `piggy` audience token is rejected by the Kubernetes API.
+  - **`/mutate` is reachable by any pod**: `/mutate` and `/secret` share one listener, and EKS does not let the API server present a client certificate. Set `PIGGY_ALLOW_CROSS_NAMESPACE_IMAGE_PULL_SECRET=false`; the remaining exposure is learning whether a Secret or ConfigMap name exists.
+  - **Command integrity**: the signature is a SHA-256 of the container command, stored in the `piggysec.com/piggy-uid` annotation. Code in the pod can rebuild the request. With `true`, it can do so at any time; with `strict`, only during the container's startup window.
+  - **Secrets in the process environment**: resolved secrets are environment variables of the application process. Any code execution in the container can read them from `/proc/<pid>/environ`.
