@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
@@ -87,6 +89,8 @@ func (s *Service) injectParameters(config *PiggyConfig, env *SanitizedEnv) error
 	// Get parameter values
 	var nextToken *string
 	secrets := make(map[string]string)
+	// only the allowlist directly under the requested path is trusted
+	allowlistName := strings.TrimSuffix(config.AWSSSMParameterPath, "/") + "/PIGGY_ALLOWED_SA"
 
 	for {
 		input := &ssm.GetParametersByPathInput{
@@ -102,6 +106,9 @@ func (s *Service) injectParameters(config *PiggyConfig, env *SanitizedEnv) error
 		}
 		for _, param := range output.Parameters {
 			name := filepath.Base(*param.Name)
+			if name == "PIGGY_ALLOWED_SA" && *param.Name != allowlistName {
+				continue
+			}
 			secrets[name] = *param.Value
 		}
 		if output.NextToken == nil {
@@ -175,6 +182,24 @@ func processSecret(config *PiggyConfig, secrets map[string]string, env *Sanitize
 	return ErrorAuthorized
 }
 
+// reviewToken validates the token for the audiences; nil means the Kubernetes API audience
+func (s *Service) reviewToken(token string, audiences []string) (*authv1.TokenReview, error) {
+	tr := authv1.TokenReview{
+		Spec: authv1.TokenReviewSpec{
+			Token:     token,
+			Audiences: audiences,
+		},
+	}
+	review, err := s.k8sClient.AuthenticationV1().TokenReviews().Create(context.TODO(), &tr, metav1.CreateOptions{})
+	if err != nil {
+		if statusError, isStatus := err.(*k8serrors.StatusError); isStatus {
+			return nil, fmt.Errorf("error review token %v", statusError.ErrStatus.Message)
+		}
+		return nil, err
+	}
+	return review, nil
+}
+
 func (s *Service) GetSecret(payload *GetSecretPayload) (*SanitizedEnv, Info, error) {
 	// creates the in-cluster config
 	// config, err := rest.InClusterConfig()
@@ -191,20 +216,23 @@ func (s *Service) GetSecret(payload *GetSecretPayload) (*SanitizedEnv, Info, err
 		Name:      payload.Name,
 		UID:       payload.UID,
 	}
-	tr := authv1.TokenReview{
-		Spec: authv1.TokenReviewSpec{
-			Token: payload.Token,
-		},
-	}
-	review, err := s.k8sClient.AuthenticationV1().TokenReviews().Create(context.TODO(), &tr, metav1.CreateOptions{})
+	review, err := s.reviewToken(payload.Token, []string{TokenAudience})
 	if err != nil {
-		if statusError, isStatus := err.(*k8serrors.StatusError); isStatus {
-			return nil, info, fmt.Errorf("error review token %v", statusError.ErrStatus.Message)
-		}
 		return nil, info, err
 	}
-	if !review.Status.Authenticated {
-		return nil, info, errors.New("token is not authenticated")
+	legacyToken := false
+	if !review.Status.Authenticated || !slices.Contains(review.Status.Audiences, TokenAudience) {
+		if !GetEnvBool(EnvAcceptLegacyToken, true) {
+			return nil, info, errors.New("token is not authenticated")
+		}
+		// Kubernetes API audience token from piggy-env older than 0.8.2
+		if review, err = s.reviewToken(payload.Token, nil); err != nil {
+			return nil, info, err
+		}
+		if !review.Status.Authenticated {
+			return nil, info, errors.New("token is not authenticated")
+		}
+		legacyToken = true
 	}
 	fqSa := review.Status.User.Username
 	tokenSa := strings.TrimPrefix(fqSa, "system:serviceaccount:")
@@ -232,6 +260,9 @@ func (s *Service) GetSecret(payload *GetSecretPayload) (*SanitizedEnv, Info, err
 	if fqSa != "system:serviceaccount:"+podSa || len(names) != 1 || names[0] != pod.Name || len(uids) != 1 || pod.UID == "" || uids[0] != string(pod.UID) {
 		return nil, info, ErrorAuthorized
 	}
+	if legacyToken {
+		log.Warn().Str("namespace", namespace).Str("pod_name", pod.Name).Str("service_account", tokenSa).Msg("Legacy service account token accepted; recreate the pod to use the piggy token")
+	}
 	annotations := pod.Annotations
 	defaultPrefix := GetStringValue(annotations, ConfigPiggyDefaultSecretNamePrefix, "")
 	defaultSuffix := GetStringValue(annotations, ConfigPiggyDefaultSecretNameSuffix, "")
@@ -241,7 +272,7 @@ func (s *Service) GetSecret(payload *GetSecretPayload) (*SanitizedEnv, Info, err
 		AWSSecretVersion:             GetStringValue(annotations, AWSSecretVersion, "AWSCURRENT"),
 		AWSRegion:                    GetStringValue(annotations, ConfigAWSRegion, ""),
 		PodServiceAccountName:        tokenSa,
-		PiggyEnforceIntegrity:        GetBoolValue(annotations, ConfigPiggyEnforceIntegrity, true),
+		PiggyEnforceIntegrity:        GetEnforceIntegrity(annotations),
 		PiggyEnforceServiceAccount:   GetEnvBool("PIGGY_ENFORCE_SERVICE_ACCOUNT", true) || GetBoolValue(annotations, ConfigPiggyEnforceServiceAccount, false),
 		PiggyDefaultSecretNamePrefix: defaultPrefix,
 		PiggyDefaultSecretNameSuffix: defaultSuffix,
@@ -252,12 +283,17 @@ func (s *Service) GetSecret(payload *GetSecretPayload) (*SanitizedEnv, Info, err
 	if err := json.Unmarshal([]byte(annotations[Namespace+ConfigPiggyUID]), &signature); err != nil {
 		log.Error().Msgf("Error while unmarshal signature %v", err)
 	}
-	if config.PiggyEnforceIntegrity {
+	if config.PiggyEnforceIntegrity >= IntegritySignature {
 		if payload.UID == "" || payload.Signature == "" || signature[payload.UID] != payload.Signature {
 			return nil, info, fmt.Errorf("%s invalid signature", payload.Name)
 		}
 	} else if signature[payload.UID] == "" {
 		return nil, info, fmt.Errorf("%s invalid uid", payload.Name)
+	}
+	if config.PiggyEnforceIntegrity == IntegrityStrict {
+		if err := checkStartupWindow(pod, payload.UID, time.Now()); err != nil {
+			return nil, info, err
+		}
 	}
 
 	sanitized := &SanitizedEnv{}

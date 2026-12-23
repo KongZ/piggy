@@ -107,8 +107,12 @@ func (r *ImageRegistry) GetImageConfig(ctx context.Context, config *service.Pigg
 		ServiceAccountName: podSpec.ServiceAccountName,
 		Image:              container.Image,
 	}
-	if config.ImagePullSecretNamespace != "" {
-		containerInfo.Namespace = config.ImagePullSecretNamespace
+	if config.ImagePullSecretNamespace != "" && config.ImagePullSecretNamespace != namespace {
+		if service.GetEnvBool(service.EnvAllowCrossNamespaceImagePullSecret, true) {
+			containerInfo.Namespace = config.ImagePullSecretNamespace
+		} else {
+			log.Warn().Str("namespace", namespace).Msgf("Ignoring image pull secret namespace %s; cross-namespace image pull secrets are disabled", config.ImagePullSecretNamespace)
+		}
 	}
 	// ImagePullSecret
 	// 1) pod.spec.imagePullSecrets

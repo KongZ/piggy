@@ -391,7 +391,7 @@ func TestMutateContainer_FullConfig(t *testing.T) {
 		PiggyDNSResolver:      "1.1.1.1",
 		PiggyInitialDelay:     "5s",
 		PiggyNumberOfRetry:    3,
-		PiggyEnforceIntegrity: true,
+		PiggyEnforceIntegrity: service.IntegritySignature,
 	}
 
 	pod := &corev1.Pod{

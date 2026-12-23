@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 
 	"github.com/KongZ/piggy/piggy-webhooks/mutate"
@@ -23,9 +22,9 @@ func doServeAdmitFunc(w http.ResponseWriter, r *http.Request, admit admitFunc) (
 		return nil, fmt.Errorf("invalid method %s, only POST requests are allowed", r.Method)
 	}
 
-	body, err := io.ReadAll(r.Body)
+	body, status, err := readBody(w, r, MaxAdmitBodyBytes)
 	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
+		w.WriteHeader(status)
 		return nil, fmt.Errorf("could not read request body: %v", err)
 	}
 

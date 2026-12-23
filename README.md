@@ -104,7 +104,9 @@ env:
 
 The pod annotation `piggysec.com/image-skip-verify-registry` (default `false`) still overrides the webhook environment setting. Restrict this override in untrusted namespaces.
 
-Before upgrading, add `PIGGY_ALLOWED_SA` to each Secrets Manager object or SSM parameter path. Use pod-bound service account tokens with the Kubernetes API audience. TokenReview must return the matching pod name and UID. Legacy unbound tokens are rejected.
+The pod annotation `piggysec.com/image-pull-secret-namespace` lets the webhook read image pull secrets from another namespace. Set `PIGGY_ALLOW_CROSS_NAMESPACE_IMAGE_PULL_SECRET=false` on the webhook to keep pull secrets in the pod namespace.
+
+Before upgrading, add `PIGGY_ALLOWED_SA` to each Secrets Manager object or SSM parameter path. TokenReview must return the matching pod name and UID. Legacy unbound tokens are rejected. From 0.8.2, `piggy-env` authenticates with a pod-bound token for the `piggy` audience; see [Upgrading to the piggy token](docs/upgrade-piggy-token.md).
 
 Proxy mode requires HTTPS. By default the client skips certificate verification, so an active interceptor could impersonate the proxy and receive the service account token. To verify the proxy, set the pod annotation `piggysec.com/piggy-skip-verify-tls: "false"` (default `"true"`) or set `PIGGY_SKIP_VERIFY_TLS=false` in the workload and use system roots or provide a PEM CA bundle in `PIGGY_CA_CERT`.
 
@@ -178,6 +180,8 @@ func main() {
 ### Restrict process to run
 
 Setting the [piggy-enforce-integrity](https://github.com/KongZ/piggy/blob/main/docs/annotations.md#piggy-enforce-integrity) annotation to `true` (default is `true`) restricts piggy-env to resolve variables only for the process defined in the container arguments.
+
+Set the annotation to `strict` to also refuse requests made after the container has started, for example from `kubectl exec`. `PIGGY_ENFORCE_INTEGRITY` on the webhook (`false`, `true` or `strict`) sets the minimum mode for all pods; a pod can only choose a stricter one. See [piggy-enforce-integrity](docs/annotations.md#piggy-enforce-integrity).
 
 Proxy mode requires a variable named `PIGGY_ALLOWED_SA` in the AWS secret by default, where the value is the `namespace:service_account` name.
 
@@ -359,6 +363,8 @@ You can specify the unique identifier of the version of the secret to retrieve. 
   - [How it works](docs/how-it-works.md)
   - [Annotations](docs/annotations.md)
   - [Optimizing Webhook Invocations](docs/optimizing-webhook.md)
+  - [Hardening](docs/hardening.md)
+  - [Upgrading to the piggy token](docs/upgrade-piggy-token.md)
   - [Helm Chart Documentation](charts/piggy-webhooks/README.md)
   - [Troubleshooting](docs/troubleshooting.md)
   - [Contributing](CONTRIBUTING.md)
@@ -397,7 +403,7 @@ And the environment variable are
 
 The `ssm:GetParametersByPath` permission is required for reading from Parameter Store.
 
-This policy lets the webhook read any parameter path. Piggy reads each path recursively and applies one allowlist to the combined result.
+This policy lets the webhook read any parameter path. Piggy reads each path recursively. Only `<path>/PIGGY_ALLOWED_SA` is used as the allowlist; `PIGGY_ALLOWED_SA` parameters in nested paths are ignored.
 
 ```json
 {

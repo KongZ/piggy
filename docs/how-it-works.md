@@ -71,7 +71,7 @@
 1) A container starts running after the object has been finalized.
 2) The piggy-env starts sending a request to Piggy Webhooks with the following content:
 
-    - Pod's service account token
+    - Pod's `piggy` audience service account token
     - Pod's name
     - Piggy UID
     - Container's command signature (SHA256)
@@ -79,7 +79,7 @@
 3) Piggy Webhooks receives the request, validates the resource object, and then sends requests to the Kubernetes API.
 4) Piggy Webhooks performs the following validations:
 
-    - Uses the Kubernetes Token Review API to validate the service account token.
+    - Uses the Kubernetes Token Review API to validate the service account token for the `piggy` audience.
     - Uses the namespace from the token review and the pod name to read the Pod manifest.
     - Validates the Piggy UID.
     - Validates the command signature (optional; can be turned off via configuration).

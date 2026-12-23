@@ -95,3 +95,40 @@ func TestRegistryAnnotationOverride(t *testing.T) {
 	a := map[string]string{Namespace + ConfigImageSkipVerifyRegistry: "true"}
 	assert.True(t, GetBoolValue(a, ConfigImageSkipVerifyRegistry, false))
 }
+
+// TestGetEnforceIntegrity verifies the webhook value is the minimum mode and pods may only be stricter.
+func TestGetEnforceIntegrity(t *testing.T) {
+	const (
+		off       = IntegrityOff
+		signature = IntegritySignature
+		strict    = IntegrityStrict
+	)
+	cases := []struct {
+		server, pod string // "" = not set
+		want        IntegrityMode
+	}{
+		{"", "", signature},
+		{"", "false", off},
+		{"", "strict", strict},
+		{"false", "", off},
+		{"false", "true", signature},
+		{"false", "strict", strict},
+		{"true", "", signature},
+		{"true", "false", signature},
+		{"true", "strict", strict},
+		{"strict", "", strict},
+		{"strict", "false", strict},
+		{"strict", "true", strict},
+		{"STRICT", "", strict},
+		{"unknown", "false", signature},
+		{"", "unknown", signature},
+	}
+	for _, c := range cases {
+		t.Setenv("PIGGY_ENFORCE_INTEGRITY", c.server)
+		annotations := map[string]string{}
+		if c.pod != "" {
+			annotations[Namespace+ConfigPiggyEnforceIntegrity] = c.pod
+		}
+		assert.Equal(t, c.want, GetEnforceIntegrity(annotations), "server=%q pod=%q", c.server, c.pod)
+	}
+}

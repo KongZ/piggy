@@ -154,6 +154,12 @@ env: {}
   # PIGGY_NUMBER_OF_RETRY: "6"
   ## Set a variable to `true` for not exiting if no environment variable found on AWS secret manager.
   # PIGGY_IGNORE_NO_ENV: "false"
+  ## Set to `false` to ignore the `piggysec.com/image-pull-secret-namespace` annotation when it names another namespace.
+  # PIGGY_ALLOW_CROSS_NAMESPACE_IMAGE_PULL_SECRET: "true"
+  ## Minimum command integrity mode for all pods: `false`, `true` or `strict`. Pods can choose a stricter mode with `piggysec.com/piggy-enforce-integrity`.
+  # PIGGY_ENFORCE_INTEGRITY: "true"
+  ## Set to `false` to reject Kubernetes API audience tokens from pods created before 0.8.2. See docs/upgrade-piggy-token.md.
+  # PIGGY_ACCEPT_LEGACY_TOKEN: "true"
 
 mutate:
   certificate:
