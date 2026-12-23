@@ -1,8 +1,13 @@
 package main
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -199,4 +204,47 @@ func TestRequestSecretsVerifyTLS(t *testing.T) {
 	ca := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
 	t.Setenv("PIGGY_CA_CERT", string(ca))
 	assert.NoError(t, requestSecrets(nil, &sanitizedEnv{}, nil))
+}
+
+// TestRequestSecretsDNSResolver verifies PIGGY_DNS_RESOLVER connections still verify the proxy certificate.
+func TestRequestSecretsDNSResolver(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"DB_PASS":"secret"}`))
+	}))
+	defer server.Close()
+	proxyTest(t, server)
+	t.Setenv("PIGGY_DNS_RESOLVER", "tcp")
+
+	env := &sanitizedEnv{}
+	assert.NoError(t, requestSecrets(map[string]string{"DB_PASS": "piggy:DB_PASS"}, env, nil))
+	assert.Equal(t, []string{"DB_PASS=secret"}, env.Env)
+
+	t.Setenv("PIGGY_SKIP_VERIFY_TLS", "false")
+	t.Setenv("PIGGY_CA_CERT", string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: selfSignedCert(t)})))
+	assert.ErrorContains(t, requestSecrets(nil, &sanitizedEnv{}, nil), "certificate")
+
+	t.Setenv("PIGGY_CA_CERT", string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})))
+	assert.NoError(t, requestSecrets(nil, &sanitizedEnv{}, nil))
+}
+
+// selfSignedCert returns a DER certificate unrelated to the httptest certificate.
+func selfSignedCert(t *testing.T) []byte {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	assert.NoError(t, err)
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), NotAfter: time.Now().Add(time.Hour), IsCA: true, BasicConstraintsValid: true}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	assert.NoError(t, err)
+	return der
+}
+
+// TestRequestSecretsNoToken verifies no request is sent without a service account token.
+func TestRequestSecretsNoToken(t *testing.T) {
+	called := false
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { called = true }))
+	defer server.Close()
+	proxyTest(t, server)
+	tokenPaths = []string{filepath.Join(t.TempDir(), "missing")}
+	assert.ErrorContains(t, requestSecrets(nil, &sanitizedEnv{}, nil), "no token found")
+	assert.False(t, called)
 }
