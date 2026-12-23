@@ -2,6 +2,28 @@ apiVersion: v1
 entries:
   piggy-webhooks:
   - apiVersion: v2
+    appVersion: 0.8.3
+    created: "2026-12-23T06:32:49.449866439Z"
+    description: Deploys a piggy-webhooks that inject environment variables from AWS
+      Secrets Manager
+    digest: 2c50765e31461dbbc5371375b94e8abecfff79f4afb0cd55e6e963c418a205c5
+    home: https://piggysec.com
+    icon: https://raw.githubusercontent.com/KongZ/piggy/refs/heads/main/docs/images/gopher-piggy.png
+    keywords:
+    - aws
+    - eks
+    - secrets manager
+    maintainers:
+    - email: goonohc@gmail.com
+      name: KongZ
+    name: piggy-webhooks
+    sources:
+    - https://www.github.com/KongZ/piggy
+    type: application
+    urls:
+    - https://github.com/KongZ/piggy/releases/download/piggy-webhooks-0.8.3/piggy-webhooks-0.8.3.tgz
+    version: 0.8.3
+  - apiVersion: v2
     appVersion: 0.8.1
     created: "2026-12-22T17:08:21.34609151Z"
     description: Deploys a piggy-webhooks that inject environment variables from AWS
@@ -721,4 +743,4 @@ entries:
     urls:
     - https://github.com/KongZ/piggy/releases/download/piggy-webhooks-0.1.0/piggy-webhooks-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-22T17:08:21.346332858Z"
+generated: "2026-12-23T06:32:49.450481827Z"
